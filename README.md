@@ -178,7 +178,7 @@ RuiC-MusicDock/
 │   ├── quality.py        # 音质归一化
 │   └── sources/          # 八个音源适配器 + 公开镜像
 ├── web/                  # 无构建步骤的原生前端
-├── tests/                # 22 个单元/API 测试
+├── tests/                # 23 个单元/API 测试
 ├── scripts/              # 安装、启动、launchd
 ├── docs/screenshots/
 └── assets/
