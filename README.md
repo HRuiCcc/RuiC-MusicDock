@@ -1,0 +1,239 @@
+# 音乐坞 MusicDock
+
+> 本地优先的多音源音乐搜索与下载工作台。八个音源可选，默认六个一起搜，无损优先，不登录，下载后自动写标签、配歌词、归档。
+
+![音乐坞首页](docs/screenshots/home.png)
+
+音乐坞是一个跑在本机的 Web 应用：在浏览器里搜歌、试听、批量下载，文件落在自己的硬盘上，曲库和设置存在本地 SQLite。没有账号体系，没有云端同步，也没有把请求转发到任何自建服务器。
+
+## 功能
+
+- **多音源聚合搜索**：网易云、酷我、5sing、Audius、ccMixter、维基共享资源，另外可手动开启 QQ 音乐、酷狗。
+- **逐源流式返回**：哪个音源先返回就先显示，不用等最慢的那个；单源超时 12 秒，不影响其它源。
+- **无损优先**：网易云通过公开聚合镜像取 FLAC（无需登录），失败自动回落官方 320K；酷我直连最高 320K；ccMixter、维基支持 FLAC/OGG 原文件。
+- **真正的完整文件**：下载前校验文件头，下载后读真实时长与码率，10 秒试听片段不会被当成整首收进曲库。
+- **自动归档**：文件名统一为「歌手 - 歌名」，写入标题/艺术家/专辑/封面/歌词，同时落一份 `.lrc`。
+- **下载队列**：2 并发、实时进度、速度、取消；SSE 推送，刷新页面不丢正在跑的任务视图。
+- **本地曲库**：SQLite 记录，支持筛选、Range 播放、Finder 定位、删除文件。
+- **歌单导入**：网易云、酷我、QQ 音乐公开歌单，解析后批量入队。
+- **跨源歌词**：优先用歌曲所在音源，缺失时按标题与时长去网易云匹配。
+- **分享式链接**：`?q=关键词` 直接打开搜索结果。
+- **响应式界面**：桌面与手机都能用；手机端保留音质标记。
+
+## 界面
+
+| 搜索结果 | 曲库与设置 |
+| --- | --- |
+| ![搜索结果](docs/screenshots/search.png) | ![设置](docs/screenshots/settings.png) |
+
+| 歌单导入 | 手机端 |
+| --- | --- |
+| ![歌单导入](docs/screenshots/playlist.png) | ![手机端](docs/screenshots/mobile.png) |
+
+## 支持音源
+
+| 音源 | 搜索 | 下载 | 无损 | 歌词 | 歌单 | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 网易云音乐 | ✅ | ✅ | ✅ FLAC（公开镜像） | ✅ | ✅ | 默认启用；部分版权曲目会搜索到翻唱/替代版本 |
+| 酷我音乐 | ✅ | ✅ | 视曲库，最高 320K | ✅ | ✅ | 默认启用；移动端公开接口 |
+| 5sing | ✅ | ✅ | 上传者音质 | ❌ | ❌ | 原创/翻唱/伴奏，无需登录 |
+| Audius | ✅ | ✅ | ❌ | ❌ | ❌ | 免费独立音乐，公开 API |
+| ccMixter | ✅ | ✅ | ✅ FLAC | ❌ | ❌ | CC 授权，注意每首曲目的许可 |
+| 维基共享资源 | ✅ | ✅ | ✅ FLAC/OGG | ❌ | ❌ | 公有领域 / CC 音频 |
+| QQ 音乐 | ✅ | 部分 | 直链多需会员 | ✅ | ✅ | 默认关闭；未登录只对部分免费曲目有效 |
+| 酷狗音乐 | ✅ | 部分 | 直链多需付费 | ❌ | ❌ | 默认关闭；付费曲会明确报错 |
+
+> 「部分」的意思是：搜索、歌词可用，但未登录时平台只对少量免费曲目返回公开直链。程序不会伪装成功，失败时会说明原因。
+
+## 快速开始
+
+环境要求：macOS / Linux，Python 3.11+。不需要 ffmpeg，也不需要 Node.js。
+
+### 一键安装
+
+```bash
+cd RuiC-MusicDock
+./scripts/setup.sh
+./scripts/start.sh
+```
+
+打开 <http://127.0.0.1:8765>。
+
+### 手动安装
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+musicdock serve
+```
+
+`musicdock serve` 会自动打开浏览器；不想自动打开就加 `--no-open`。
+
+### 登录自启（macOS）
+
+```bash
+./scripts/install_launchd.sh
+```
+
+会写入 `~/Library/LaunchAgents/com.ruic.musicdock.plist`，以后登录即启动，崩溃自动拉起。取消：
+
+```bash
+./scripts/uninstall_launchd.sh
+```
+
+默认只监听 `127.0.0.1`，不要直接暴露到公网。这是一个单用户本地工具，没有鉴权。
+
+## 命令行
+
+```bash
+# 终端搜索（默认只搜 6 个默认音源）
+musicdock search "晴天 周杰伦"
+
+# 搜索并下载第一条结果
+musicdock download "晴天 周杰伦"
+
+# 指定音源、序号、音质
+musicdock search "lofi" --sources audius,ccmixter
+musicdock download "eyewall" --sources ccmixter --index 1 --quality lossless
+
+# 启动服务
+musicdock serve --port 8765
+```
+
+`download` 的质量参数：`lossless`（默认，无损优先）、`best`（同前）、`standard`（标准音质）。
+
+## 无损是怎么拿到的
+
+网易云的 FLAC 走公开聚合镜像 `GD 音乐台` 的无登录接口；这条链路拿不到时，自动回落到网易云官方播放地址的 320K，再不行才用官方外链的 128K。三条链路都失败才会报错。
+
+```text
+公开镜像 FLAC → 官方播放地址 320K → 官方外链 128K
+```
+
+- 镜像对并发敏感，代码里做了串行化、短缓存（6 分钟）和 503 退避。
+- 设置页可以一键关闭镜像；关闭后只走官方公开接口，最高 320K。
+- 不登录、不携带账号 Cookie、不破解 DRM、不绕过付费墙。没有公开音源的曲目会明确失败。
+- 下载完成前用 `mutagen` 读真实时长，并检查码率与文件头；试听片段会被丢弃。
+
+## ⚙️ 工作原理
+
+```mermaid
+flowchart LR
+    U["浏览器 / CLI"] --> API["FastAPI<br/>搜索 · 下载 · 曲库 · SSE"]
+    API --> S["聚合搜索<br/>asyncio 并发 + 单源超时"]
+    S --> N["网易云<br/>官方搜索 + 播放地址"]
+    S --> K["酷我<br/>r.s 搜索 + mobi 接口"]
+    S --> F["5sing / Audius<br/>ccMixter / 维基"]
+    S --> Q["QQ / 酷狗<br/>搜索可用，直链受限"]
+    N --> D{"需要无损?"}
+    D -- "是" --> M["公开聚合镜像<br/>FLAC 直链"]
+    D -- "否 / 镜像失败" --> O["官方公开接口<br/>320K / 128K"]
+    M --> DL["下载管理器<br/>并发 · 进度 · 取消"]
+    O --> DL
+    K --> DL
+    F --> DL
+    Q --> DL
+    DL --> V["完整文件校验<br/>时长 / 码率 / 文件头"]
+    V --> T["写标签 + 封面 + 歌词<br/>SQLite 曲库"]
+    T --> L["本地文件<br/>Web 曲库播放"]
+```
+
+### 核心链路
+
+1. **并发搜索**：每个音源一个协程，`asyncio.wait_for` 限制 12 秒，结果用 SSE 逐源推送；前端先渲染快的源，再逐步补齐。
+2. **统一模型**：所有音源都归一成 `Track`（音源、ID、标题、歌手、专辑、时长、封面、可用音质），音质只保留 `flac / 320k / 192k / 128k` 四档。
+3. **解析直链**：下载时才解析真实地址，客户端只回传 `uid`；各站内部参数（hash、vkey 等）留在服务端缓存里。
+4. **完整性校验**：下载到临时文件后检查首字节容器格式、实际时长和码率，再决定是否入库；不完整或试听片段直接丢弃。
+5. **归档**：写 ID3/FLAC/MP4/Vorbis 标签，嵌入封面和歌词，生成同名 `.lrc`，最后写入 SQLite 并通知前端刷新曲库。
+
+## 项目结构
+
+```text
+RuiC-MusicDock/
+├── musicdock/
+│   ├── api.py            # FastAPI 路由与 SSE
+│   ├── search.py         # 聚合搜索、缓存、逐源流式返回
+│   ├── download.py       # 下载队列、进度、校验、归档
+│   ├── playlist.py       # 网易云 / 酷我 / QQ 歌单解析
+│   ├── lyrics.py         # 歌词与跨源兜底匹配
+│   ├── tagging.py        # 标签、封面、歌词写入
+│   ├── library.py        # SQLite 曲库与设置
+│   ├── models.py         # Track / AudioTarget
+│   ├── quality.py        # 音质归一化
+│   └── sources/          # 八个音源适配器 + 公开镜像
+├── web/                  # 无构建步骤的原生前端
+├── tests/                # 22 个单元/API 测试
+├── scripts/              # 安装、启动、launchd
+├── docs/screenshots/
+└── assets/
+```
+
+## API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/search?q=&sources=&limit=` | 一次性聚合搜索 |
+| GET | `/api/search/stream?...` | SSE 逐源返回 |
+| GET | `/api/lyrics/{uid}` | 歌词（含跨源兜底） |
+| GET | `/api/preview/{uid}` | 试听代理，透传 Range |
+| POST | `/api/downloads` | 入队，body `{items:[{uid}], quality}` |
+| GET | `/api/downloads` | 活动任务 + 最近完成 |
+| DELETE | `/api/downloads/{job_id}` | 取消任务 |
+| GET | `/api/events` | SSE 下载/曲库事件 |
+| GET | `/api/library?q=&limit=` | 本地曲库 |
+| GET | `/api/library/{id}/stream` | 本地播放，支持 Range |
+| POST | `/api/library/{id}/reveal` | 在 Finder 中显示 |
+| DELETE | `/api/library/{id}?delete_file=true` | 删除记录与文件 |
+| POST | `/api/playlist` | 解析歌单，body `{url}` |
+| GET/PUT | `/api/settings` | 设置读写 |
+| GET | `/api/health` | 健康检查 |
+
+交互式文档：`http://127.0.0.1:8765/docs`。
+
+## 配置
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `MUSICDOCK_HOME` | `~/.musicdock` | 数据库、缓存、日志目录 |
+| `MUSICDOCK_MUSIC_DIR` | `~/Music/MusicDock` | 默认下载目录（设置页可改） |
+| `MUSICDOCK_HOST` | `127.0.0.1` | 监听地址 |
+| `MUSICDOCK_PORT` | `8765` | 监听端口 |
+| `MUSICDOCK_MIRRORS` | `1` | 设为 `0` 关闭公开无损镜像 |
+
+运行期设置：保存目录、并发数（1–4，重启生效）、默认音质、无损镜像开关。
+
+## 测试
+
+```bash
+source .venv/bin/activate
+pytest -q
+```
+
+当前 22 项测试覆盖音质归一、文件名清洗、歌单识别、设置读写、Range 播放与下载参数校验。
+
+## 已知边界
+
+- 网易云、QQ 音乐的版权曲目并不总是能搜到原版；没有公开音源的曲目会明确失败，不会伪造成功。
+- 网易云无损依赖公开聚合镜像，第三方接口可能临时 503 或失效；已做重试与回落，但无法保证长期稳定。
+- QQ 音乐、酷狗默认关闭：未登录时大部分曲目没有公开直链，开启后下载失败率会明显上升。
+- 歌单解析上限 300 首（网易云）。
+- 单用户本地应用，没有登录鉴权；不要暴露到公网。
+- 只支持 macOS 的「在 Finder 中显示」，其它平台退化为打开目录。
+
+## 致谢
+
+- 感谢 GD 音乐台提供的公开聚合接口，以及网易云、酷我、5sing、Audius、ccMixter、维基共享资源等平台。
+- 界面图标为项目内自绘 SVG，无外部图标依赖。
+
+## 许可
+
+[MIT](LICENSE)。音乐版权归各权利方所有；本项目只聚合公开可访问的接口，不存储、不分发任何音频内容。
+
+## 赞赏支持
+
+<p align="center">
+  <img src="assets/wechat-donate.png" width="300" alt="微信赞赏码" />
+</p>
+
+<p align="center">微信扫码赞赏</p>
