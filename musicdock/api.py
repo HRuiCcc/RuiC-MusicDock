@@ -314,7 +314,8 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="记录不存在")
         if delete_file:
             path = Path(item["path"])
-            if path.is_file() and path.suffix.lower() in _AUDIO_TYPES:
+            suffix = path.suffix.lower().lstrip(".")
+            if path.is_file() and suffix in _AUDIO_TYPES:
                 path.unlink(missing_ok=True)
                 path.with_suffix(".lrc").unlink(missing_ok=True)
         library.delete(item_id)

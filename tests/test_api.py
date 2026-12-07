@@ -99,3 +99,30 @@ def test_download_unknown_uid_is_rejected():
             json={"items": [{"uid": "netease:0"}], "quality": "lossless"},
         )
         assert response.status_code == 404
+
+
+def test_delete_library_removes_file(tmp_path: Path):
+    app = create_app()
+    with TestClient(app) as client:
+        library = app.state.library
+        audio = tmp_path / "to-delete.mp3"
+        audio.write_bytes(b"ID3" + b"\x00" * 997)
+        item = library.add(
+            uid="test:delete",
+            source="ccmixter",
+            source_id="2",
+            title="待删除",
+            artists=["测试"],
+            album="",
+            quality="320k",
+            ext="mp3",
+            path=audio,
+            size=1000,
+            duration=3,
+            cover_url="",
+            provider="单元测试",
+            lyrics=False,
+        )
+        response = client.delete(f"/api/library/{item['id']}?delete_file=true")
+        assert response.status_code == 200
+        assert not audio.exists()
