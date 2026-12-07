@@ -37,6 +37,14 @@
 | --- | --- |
 | ![歌单导入](docs/screenshots/playlist.png) | ![手机端](docs/screenshots/mobile.png) |
 
+## 赞赏支持
+
+<p align="center">
+  <img src="assets/wechat-donate.png" width="300" alt="微信赞赏码" />
+</p>
+
+<p align="center">微信扫码赞赏</p>
+
 ## 支持音源
 
 | 音源 | 搜索 | 下载 | 无损 | 歌词 | 歌单 | 说明 |
@@ -236,11 +244,3 @@ pytest -q
 ## 许可
 
 [MIT](LICENSE)。音乐版权归各权利方所有；本项目只聚合公开可访问的接口，不存储、不分发任何音频内容。
-
-## 赞赏支持
-
-<p align="center">
-  <img src="assets/wechat-donate.png" width="300" alt="微信赞赏码" />
-</p>
-
-<p align="center">微信扫码赞赏</p>
