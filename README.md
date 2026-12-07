@@ -1,6 +1,13 @@
-# 音乐坞 MusicDock
+<p align="center">
+  <img src="assets/logo.svg" width="112" height="112" alt="MusicDock logo">
+</p>
 
-> 本地优先的多音源音乐搜索与下载工作台。八个音源可选，默认六个一起搜，无损优先，不登录，下载后自动写标签、配歌词、归档。
+<h1 align="center">音乐坞 MusicDock</h1>
+
+<p align="center">
+  本地优先的多音源音乐搜索与下载工作台<br>
+  八个音源可选 · 默认六个一起搜 · 无损优先 · 无需登录
+</p>
 
 ![音乐坞首页](docs/screenshots/home.png)
 
