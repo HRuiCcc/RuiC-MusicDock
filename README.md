@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/logo.svg" width="112" height="112" alt="MusicDock logo">
+  <img src="assets/logo.svg" width="112" height="112" alt="RuiC-MusicDock logo">
 </p>
 
-<h1 align="center">音乐坞 MusicDock</h1>
+<h1 align="center">RuiC-MusicDock</h1>
 
 <p align="center">
-  本地优先的多音源音乐搜索与下载工作台<br>
-  八个音源可选 · 默认六个一起搜 · 无损优先 · 无需登录
+  Local-first multi-source music search &amp; lossless download workstation<br>
+  Eight sources · Six enabled by default · Lossless first · No login
 </p>
 
 ![音乐坞首页](docs/screenshots/home.png)
