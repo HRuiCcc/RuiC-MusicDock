@@ -4,11 +4,11 @@
 
 ### 依赖
 
-- macOS / Linux
+- Windows 10/11、macOS、Linux
 - Python 3.11+
 - 无需 ffmpeg、Node.js、数据库服务
 
-### 本机现状
+### 本机现状（macOS 开发机）
 
 ```text
 项目目录：~/Desktop/deepseek/RuiC-MusicDock
@@ -65,6 +65,26 @@ curl -s http://127.0.0.1:8765/api/health
 ./scripts/uninstall_launchd.sh
 ```
 
+### Windows 部署
+
+```bat
+cd RuiC-MusicDock
+scripts\setup.bat
+scripts\start.bat
+```
+
+登录自启（计划任务，登录即启动、失败自动重试）：
+
+```bat
+scripts\install_windows.bat
+```
+
+- 后台用 `.venv\Scripts\pythonw.exe` 跑，日志写到 `%USERPROFILE%\.musicdock\musicdock.log`
+- 取消自启：`scripts\uninstall_windows.bat`
+- 「在资源管理器中显示」走 `explorer /select,<路径>`
+- Windows 默认 260 字符路径限制，下载目录尽量短（例如 `D:\Music\MusicDock`）
+- PowerShell 脚本执行策略被限制时，用 `.bat` 包装脚本即可（内部已带 `-ExecutionPolicy Bypass`）
+
 ### 修改端口 / 下载目录
 
 临时：
@@ -83,6 +103,13 @@ cd ~/Desktop/deepseek/RuiC-MusicDock
 source .venv/bin/activate
 pip install -e .
 launchctl kickstart -k gui/$(id -u)/com.ruic.musicdock
+```
+
+Windows：
+
+```bat
+cd /d RuiC-MusicDock
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install_windows.ps1
 ```
 
 ### 注意

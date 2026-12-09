@@ -75,9 +75,11 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 
 ## 快速开始
 
-环境要求：macOS / Linux，Python 3.11+。不需要 ffmpeg，也不需要 Node.js。
+环境要求：Windows 10/11、macOS、Linux，Python 3.11+。不需要 ffmpeg，也不需要 Node.js。
 
 ### 一键安装
+
+macOS / Linux：
 
 ```bash
 cd RuiC-MusicDock
@@ -85,9 +87,19 @@ cd RuiC-MusicDock
 ./scripts/start.sh
 ```
 
+Windows（双击或在终端执行都行）：
+
+```bat
+cd RuiC-MusicDock
+scripts\setup.bat
+scripts\start.bat
+```
+
 打开 <http://127.0.0.1:8765>。
 
 ### 手动安装
+
+macOS / Linux：
 
 ```bash
 python3.12 -m venv .venv
@@ -96,9 +108,20 @@ pip install -e ".[dev]"
 musicdock serve
 ```
 
+Windows（PowerShell）：
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+musicdock serve
+```
+
 `musicdock serve` 会自动打开浏览器；不想自动打开就加 `--no-open`。
 
-### 登录自启（macOS）
+### 登录自启
+
+macOS：
 
 ```bash
 ./scripts/install_launchd.sh
@@ -109,6 +132,20 @@ musicdock serve
 ```bash
 ./scripts/uninstall_launchd.sh
 ```
+
+Windows（计划任务，登录即启动，失败自动重试）：
+
+```bat
+scripts\install_windows.bat
+```
+
+取消：
+
+```bat
+scripts\uninstall_windows.bat
+```
+
+日志在 `%USERPROFILE%\.musicdock\musicdock.log`。
 
 默认只监听 `127.0.0.1`，不要直接暴露到公网。这是一个单用户本地工具，没有鉴权。
 
@@ -195,7 +232,7 @@ RuiC-MusicDock/
 │   └── sources/          # 十一个音源适配器 + 公开镜像
 ├── web/                  # 无构建步骤的原生前端
 ├── tests/                # 42 个单元/API 测试
-├── scripts/              # 安装、启动、launchd
+├── scripts/              # 安装、启动、launchd / Windows 计划任务
 ├── docs/screenshots/
 └── assets/
 ```
@@ -228,7 +265,7 @@ RuiC-MusicDock/
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `MUSICDOCK_HOME` | `~/.musicdock` | 数据库、缓存、日志目录 |
+| `MUSICDOCK_HOME` | `~/.musicdock`（Windows：`%USERPROFILE%\.musicdock`） | 数据库、缓存、日志目录 |
 | `MUSICDOCK_MUSIC_DIR` | `~/Music/MusicDock` | 默认下载目录（设置页可改） |
 | `MUSICDOCK_HOST` | `127.0.0.1` | 监听地址 |
 | `MUSICDOCK_PORT` | `8765` | 监听端口 |
@@ -243,7 +280,7 @@ source .venv/bin/activate
 pytest -q
 ```
 
-当前 42 项测试覆盖音质归一、文件名清洗、歌单识别、设置读写、Range 播放、删除文件、下载参数校验、封面格式识别与落盘、歌词文件读取，以及三个海外音源的解析逻辑（Jamendo 取流顺序、FMA 行内 JSON 与封面、互联网档案馆文件筛选与码率估算）。
+当前 46 项测试覆盖音质归一、文件名清洗（含 Windows 保留名）、歌单识别、设置读写、Range 播放、删除文件、下载参数校验、封面格式识别与落盘、歌词文件读取、跨平台文件管理器命令，以及三个海外音源的解析逻辑（Jamendo 取流顺序、FMA 行内 JSON 与封面、互联网档案馆文件筛选与码率估算）。
 
 ## 已知边界
 
@@ -254,7 +291,8 @@ pytest -q
 - 互联网档案馆默认关闭：检索要访问 archive.org，国内网络通常需要代理；MP3 码率随条目不同，界面按文件大小与时长估算。
 - 歌单解析上限 300 首（网易云）。
 - 单用户本地应用，没有登录鉴权；不要暴露到公网。
-- 只支持 macOS 的「在 Finder 中显示」，其它平台退化为打开目录。
+- 「在文件管理器中显示」按平台走：macOS 用 Finder、Windows 用资源管理器、Linux 用 xdg-open；都没有时提示不支持。
+- Windows 默认受 260 字符路径限制：下载目录太深 + 歌名太长时可能写入失败，建议把下载目录放在 `D:\Music\MusicDock` 这类短路径。
 
 ## 致谢
 
