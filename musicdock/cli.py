@@ -56,14 +56,36 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _force_utf8_stdio() -> None:
-    """Windows 控制台/重定向默认走 GBK，统一成 UTF-8 并容错。"""
+    """输出被重定向到文件/管道时统一成 UTF-8，直接连着控制台时不动。
+
+    Windows 控制台默认代码页是 GBK：重定向出去的中文会变成 GBK 字节，别人按 UTF-8
+    打开就是乱码，所以重定向场景要强制 UTF-8。直连控制台时不用管——Python 在
+    Windows 上走控制台 API 输出，代码页是 936 还是 65001 都能正确显示中文；
+    只有开了 PYTHONLEGACYWINDOWSSTDIO 这类老模式才是按代码页编码的字节流，
+    那时再强改 UTF-8 反而会花屏。
+    """
     for stream in (sys.stdout, sys.stderr):
+        if stream is None:
+            continue
+        if _is_interactive_console(stream):
+            continue
         reconfigure = getattr(stream, "reconfigure", None)
         if callable(reconfigure):
             try:
                 reconfigure(encoding="utf-8", errors="replace")
             except (ValueError, OSError):
                 pass
+
+
+def _is_interactive_console(stream: object) -> bool:
+    """判断这个流是不是直接连着控制台。"""
+    isatty = getattr(stream, "isatty", None)
+    if not callable(isatty):
+        return False
+    try:
+        return bool(isatty())
+    except (ValueError, OSError):
+        return False
 
 
 def _redirect_output(path: str) -> None:

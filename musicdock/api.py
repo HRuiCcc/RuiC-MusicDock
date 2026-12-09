@@ -24,7 +24,7 @@ from .http import make_client
 from .library import Library
 from .lyrics import LyricsService
 from .models import Track
-from .platform_utils import open_folder, reveal_path
+from .platform_utils import open_folder, remove_file, reveal_path
 from .playlist import fetch_playlist
 from .search import SearchService
 from .tagging import read_cover, read_lyrics
@@ -319,8 +319,26 @@ def create_app() -> FastAPI:
             path = Path(item["path"])
             suffix = path.suffix.lower().lstrip(".")
             if path.is_file() and suffix in _AUDIO_TYPES:
-                path.unlink(missing_ok=True)
-                path.with_suffix(".lrc").unlink(missing_ok=True)
+                try:
+                    # Windows 上文件正在被播放器读或被杀毒扫描时会短暂锁住，
+                    # remove_file 会退避重试；仍然失败就明确告诉前端，别只丢一个 500。
+                    remove_file(path)
+                except OSError as exc:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "文件正被其它程序占用（可能还在播放），"
+                            "请先停止播放再删除。"
+                            f"（{exc.strerror or exc}）"
+                        ),
+                    ) from exc
+                # 同名的 .lrc 和封面图是归档时一起落的，删歌时一起收走；
+                # 封面可能正被看图工具打开，删不掉就算了，不影响删歌。
+                for extra in (".lrc", ".jpg", ".jpeg", ".png", ".webp", ".gif"):
+                    try:
+                        remove_file(path.with_suffix(extra))
+                    except OSError:
+                        pass
         library.delete(item_id)
         return {"deleted": item_id}
 

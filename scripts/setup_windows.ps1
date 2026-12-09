@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
@@ -37,9 +37,18 @@ Write-Host ("使用 {0} {1} 创建虚拟环境..." -f $exe, ($extra -join " "))
 if ($LASTEXITCODE -ne 0) { throw "创建虚拟环境失败" }
 
 $venvPython = Join-Path $Root ".venv\Scripts\python.exe"
-& $venvPython -m pip install --upgrade pip
+& $venvPython -m pip install --upgrade pip 2>$null
 & $venvPython -m pip install -e ".[dev]"
-if ($LASTEXITCODE -ne 0) { throw "依赖安装失败，请检查网络后重试" }
+if ($LASTEXITCODE -ne 0) {
+  # 国内网络下直连 PyPI 经常超时；失败后自动换镜像再试一次
+  $index = $env:MUSICDOCK_PIP_INDEX
+  if (-not $index) { $index = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+  Write-Host "直连 PyPI 失败，改用镜像重试：$index" -ForegroundColor Yellow
+  & $venvPython -m pip install -e ".[dev]" --index-url $index
+  if ($LASTEXITCODE -ne 0) {
+    throw "依赖安装失败。可以设置环境变量 MUSICDOCK_PIP_INDEX 指向可用镜像后重试"
+  }
+}
 
 Write-Host ""
-Write-Host "安装完成。启动： scripts\start.bat" -ForegroundColor Green
+Write-Host "安装完成。启动： scripts\start.bat（或双击根目录的 MusicDock.bat）" -ForegroundColor Green

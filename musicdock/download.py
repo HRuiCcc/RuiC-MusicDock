@@ -22,6 +22,7 @@ from .http import FetchError, make_client, sniff_ext
 from .library import Library
 from .lyrics import LyricsService
 from .models import AudioTarget, Track
+from .platform_utils import remove_file, replace_file
 from .quality import quality_label
 from .search import SearchService
 from .sources import get_source
@@ -56,6 +57,13 @@ def _suspicious_payload(content_type: str, head: bytes) -> bool:
         return True
     return head.lstrip().startswith((b"<", b"{", b"["))
 
+
+def _discard(path: Path) -> None:
+    """丢弃半截文件；Windows 上偶尔还被占用，删不掉就留着，不影响主流程。"""
+    try:
+        remove_file(path)
+    except OSError:
+        pass
 
 @dataclass
 class DownloadJob:
@@ -254,11 +262,11 @@ class DownloadManager:
         try:
             size = await self._stream_to_file(job, target, part_path)
         except DownloadCancelled:
-            part_path.unlink(missing_ok=True)
+            _discard(part_path)
             self._cancel(job)
             return
         except Exception as exc:
-            part_path.unlink(missing_ok=True)
+            _discard(part_path)
             if job.cancel_event.is_set():
                 self._cancel(job)
             else:
@@ -273,7 +281,7 @@ class DownloadManager:
             )
 
         if job.cancel_event.is_set():
-            part_path.unlink(missing_ok=True)
+            _discard(part_path)
             self._cancel(job)
             return
 
@@ -282,14 +290,14 @@ class DownloadManager:
         if job.track.duration >= 30 and actual_duration:
             short_limit = min(job.track.duration * 0.6, job.track.duration - 15)
             if actual_duration < short_limit:
-                part_path.unlink(missing_ok=True)
+                _discard(part_path)
                 self._fail(
                     job,
                     f"只拿到 {actual_duration:.0f} 秒试听片段（完整 {job.track.duration} 秒），已丢弃",
                 )
                 return
             if actual_duration and size * 8 / actual_duration < 48_000:
-                part_path.unlink(missing_ok=True)
+                _discard(part_path)
                 self._fail(job, "音频码率异常，疑似试听片段或错误文件，已丢弃")
                 return
 
@@ -308,7 +316,7 @@ class DownloadManager:
             pass
         lrc = str(lyric_payload.get("lrc") or "")
         embed_metadata(part_path, job.track, lrc, cover)
-        part_path.replace(final_path)
+        replace_file(part_path, final_path)
         save_lrc(final_path, lrc)
         save_cover(final_path, cover)
         size = final_path.stat().st_size

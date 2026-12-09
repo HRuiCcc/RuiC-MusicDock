@@ -107,6 +107,10 @@ def test_delete_library_removes_file(tmp_path: Path):
         library = app.state.library
         audio = tmp_path / "to-delete.mp3"
         audio.write_bytes(b"ID3" + b"\x00" * 997)
+        lrc = tmp_path / "to-delete.lrc"
+        lrc.write_text("[00:00.00]测试", encoding="utf-8")
+        cover = tmp_path / "to-delete.jpg"
+        cover.write_bytes(b"\xff\xd8\xff" + b"\x00" * 64)
         item = library.add(
             uid="test:delete",
             source="ccmixter",
@@ -126,3 +130,6 @@ def test_delete_library_removes_file(tmp_path: Path):
         response = client.delete(f"/api/library/{item['id']}?delete_file=true")
         assert response.status_code == 200
         assert not audio.exists()
+        # 同名的歌词与封面是归档时一起落的，删歌要一起收走
+        assert not lrc.exists()
+        assert not cover.exists()

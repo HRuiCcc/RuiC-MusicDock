@@ -21,6 +21,8 @@ const LOW_PRIORITY_WORDS = ["伴奏", "翻唱", "原唱", "cover", "karaoke", "k
 
 const state = {
   view: "search",
+  // Windows 上「在文件夹中显示」打开的是资源管理器，文案跟着平台走
+  isWindows: /windows/i.test(navigator.userAgent || ""),
   sources: [],
   enabled: new Set(),
   results: new Map(),
@@ -1215,7 +1217,7 @@ function renderLibrary() {
         ),
         el(
           "button",
-          { type: "button", class: "row-btn", dataset: { lib: "reveal", id: String(item.id) }, title: "在 Finder 中显示", "aria-label": "在文件夹中显示" },
+          { type: "button", class: "row-btn", dataset: { lib: "reveal", id: String(item.id) }, title: state.isWindows ? "在资源管理器中显示" : "在 Finder 中显示", "aria-label": "在文件夹中显示" },
           icon("folder")
         ),
         el(
@@ -1295,6 +1297,12 @@ async function handleLibraryAction(event) {
       `会同时删除本地文件「${item.title}」。这个操作不能撤销。`
     );
     if (!ok) return;
+    // Windows 上正在播放的文件被播放器占着，直接删会失败；
+    // 先关掉播放器把文件句柄放掉，等一小会儿再发删除请求。
+    if (state.playing && state.playing.kind === "library" && state.playing.id === id) {
+      closePlayer();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
     try {
       await api(`/api/library/${id}?delete_file=true`, { method: "DELETE" });
       state.library = state.library.filter((entry) => entry.id !== id);

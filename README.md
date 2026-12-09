@@ -95,6 +95,9 @@ scripts\setup.bat
 scripts\start.bat
 ```
 
+也可以直接双击仓库根目录的 `MusicDock.bat`：没装依赖会先装，装完就起服务并打开浏览器。
+Windows 上的适配细节、实测记录与排错，见 [docs/WINDOWS.md](docs/WINDOWS.md)。
+
 打开 <http://127.0.0.1:8765>。
 
 ### 手动安装
@@ -291,7 +294,10 @@ pytest -q
 - 互联网档案馆默认关闭：检索要访问 archive.org，国内网络通常需要代理；MP3 码率随条目不同，界面按文件大小与时长估算。
 - 歌单解析上限 300 首（网易云）。
 - 单用户本地应用，没有登录鉴权；不要暴露到公网。
-- 「在文件管理器中显示」按平台走：macOS 用 Finder、Windows 用资源管理器、Linux 用 xdg-open；都没有时提示不支持。
+- 「在文件管理器中显示」按平台走：macOS 用 Finder、Windows 调 Shell 接口
+  `SHOpenFolderAndSelectItems` 在资源管理器里选中文件、Linux 用 xdg-open；
+  都没有时提示不支持。（Windows 上不拼 `explorer /select,` 命令行：路径带空格时窗口都
+  开不出来，不带空格时只开目录不选中，见 [docs/WINDOWS.md](docs/WINDOWS.md)。）
 - Windows 默认受 260 字符路径限制：下载目录太深 + 歌名太长时可能写入失败，建议把下载目录放在 `D:\Music\MusicDock` 这类短路径。
 
 ## 致谢
