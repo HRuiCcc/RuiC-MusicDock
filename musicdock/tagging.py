@@ -20,6 +20,39 @@ def read_duration(path: Path) -> float:
     return 0.0
 
 
+def read_cover(path: Path) -> bytes:
+    """从已下载的文件里读内嵌封面，读不到返回 b""。"""
+    try:
+        from mutagen import File as MutagenFile
+
+        audio = MutagenFile(str(path))
+    except Exception:
+        return b""
+    if audio is None:
+        return b""
+    tags = getattr(audio, "tags", None)
+    if tags is not None:
+        getall = getattr(tags, "getall", None)
+        if callable(getall):
+            try:
+                frames = getall("APIC")
+            except Exception:
+                frames = []
+            if frames:
+                return bytes(getattr(frames[0], "data", b"") or b"")
+        try:
+            if "covr" in tags:
+                covers = tags["covr"]
+                if covers:
+                    return bytes(covers[0])
+        except (TypeError, KeyError):
+            pass
+    pictures = getattr(audio, "pictures", None) or []
+    if pictures:
+        return bytes(getattr(pictures[0], "data", b"") or b"")
+    return b""
+
+
 def _cover_mime(data: bytes) -> str | None:
     if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"

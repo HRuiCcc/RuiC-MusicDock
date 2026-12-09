@@ -1207,6 +1207,11 @@ function renderLibrary() {
         ),
         el(
           "button",
+          { type: "button", class: "row-btn", dataset: { lib: "cover", id: String(item.id) }, title: "下载专辑封面", "aria-label": "下载专辑封面" },
+          icon("download")
+        ),
+        el(
+          "button",
           { type: "button", class: "row-btn", dataset: { lib: "reveal", id: String(item.id) }, title: "在 Finder 中显示", "aria-label": "在文件夹中显示" },
           icon("folder")
         ),
@@ -1221,6 +1226,20 @@ function renderLibrary() {
   }
 }
 
+function coverFilename(header, fallback) {
+  if (!header) return fallback;
+  const utf8 = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8) {
+    try {
+      return decodeURIComponent(utf8[1]);
+    } catch {
+      return fallback;
+    }
+  }
+  const plain = header.match(/filename="?([^";]+)"?/i);
+  return plain ? plain[1] : fallback;
+}
+
 async function handleLibraryAction(event) {
   const button = event.target.closest("[data-lib]");
   if (!button) return;
@@ -1229,6 +1248,34 @@ async function handleLibraryAction(event) {
   if (!item) return;
   if (button.dataset.lib === "play") {
     playLibraryItem(item);
+    return;
+  }
+  if (button.dataset.lib === "cover") {
+    try {
+      const response = await fetch(`/api/library/${id}/cover`);
+      if (!response.ok) {
+        let detail = "这首没有可用封面";
+        try {
+          detail = (await response.json()).detail || detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = coverFilename(
+        response.headers.get("Content-Disposition"),
+        `${item.artist_text} - ${item.title}.jpg`
+      );
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      toast("封面已保存", item.title, "success");
+    } catch (error) {
+      toast("没有取到封面", error.message, "error");
+    }
     return;
   }
   if (button.dataset.lib === "reveal") {

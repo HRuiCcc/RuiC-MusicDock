@@ -11,14 +11,16 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
 from .config import APP_CN, APP_NAME, MUSIC_DIR, ensure_dirs
+from .cover import cover_extension, cover_mime, fetch_image
 from .download import DownloadManager
 from .http import make_client
 from .library import Library
@@ -26,6 +28,8 @@ from .lyrics import LyricsService
 from .models import Track
 from .playlist import fetch_playlist
 from .search import SearchService
+from .tagging import read_cover
+from .textutils import sanitize_filename
 import httpx
 
 from .sources import BY_KEY, get_source, source_infos
@@ -331,6 +335,32 @@ def create_app() -> FastAPI:
         if not path.is_file():
             raise HTTPException(status_code=404, detail="音频文件已被移动或删除")
         return _stream_file(path, request)
+
+    @app.get("/api/library/{item_id}/cover")
+    async def library_cover(request: Request, item_id: int):
+        library: Library = request.app.state.library
+        item = library.get(item_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="记录不存在")
+        path = Path(item["path"])
+        data = read_cover(path) if path.is_file() else b""
+        if not data and item.get("cover_url"):
+            async with make_client() as client:
+                data = await fetch_image(client, str(item["cover_url"]))
+        if not data:
+            raise HTTPException(status_code=404, detail="这首没有可用封面")
+        ext = cover_extension(data) or "jpg"
+        filename = sanitize_filename(f"{item['artist_text']} - {item['title']}") + f".{ext}"
+        quoted = quote(filename)
+        return Response(
+            content=data,
+            media_type=cover_mime(ext),
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="cover.{ext}"; filename*=UTF-8\'\'{quoted}'
+                )
+            },
+        )
 
     @app.post("/api/library/{item_id}/reveal")
     async def reveal_in_folder(request: Request, item_id: int):

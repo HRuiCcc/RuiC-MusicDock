@@ -17,6 +17,7 @@ import html
 import json
 import re
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 
@@ -33,6 +34,9 @@ _REFERER = _HOMEPAGE + "/"
 # 行内 JSON 用单引号包起来，值里可能出现转义字符
 _INFO_RE = re.compile(r"data-track-info='((?:[^'\\]|\\.)*)'")
 _CLOCK_RE = re.compile(r"\b(\d{1,2}):([0-5]\d)\b")
+_IMAGE_RE = re.compile(r'src="(https://freemusicarchive\.org/image/\?[^"]+)"')
+# 站点会把 /image/ 接口的图转成 WebP，原图放在 files 子域，按 file= 参数拼回去
+_ORIGINAL_BASE = "https://files.freemusicarchive.org/storage-freemusicarchive-org/"
 
 
 def parse_search_page(markup: str, limit: int) -> list[Track]:
@@ -87,6 +91,18 @@ def extract_track_info(markup: str, track_id: str) -> dict[str, Any]:
         if not fallback and item.get("fileUrl"):
             fallback = item
     return fallback
+
+
+def extract_cover_url(markup: str) -> str:
+    """从曲目页取封面：优先原始文件，拿不到再用 /image/ 接口。"""
+    match = _IMAGE_RE.search(markup or "")
+    if not match:
+        return ""
+    url = html.unescape(match.group(1))
+    files = parse_qs(urlparse(url).query).get("file") or []
+    if files and files[0].startswith("images/"):
+        return _ORIGINAL_BASE + files[0]
+    return url
 
 
 def build_target(info: dict[str, Any]) -> AudioTarget:
@@ -163,4 +179,9 @@ class FreeMusicArchiveSource(MusicSource):
             raise SourceError(f"Free Music Archive 解析失败：{exc}") from exc
         if response.status_code >= 400:
             raise SourceError(f"Free Music Archive 曲目页返回 HTTP {response.status_code}")
+        if not track.cover_url:
+            # 曲目页才带封面；解析直链时顺手补上，下载流程随后会一起存下来
+            cover = extract_cover_url(response.text)
+            if cover:
+                track.cover_url = cover
         return build_target(extract_track_info(response.text, track.source_id))

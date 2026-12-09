@@ -4,7 +4,12 @@ import pytest
 
 from musicdock.sources import BY_KEY, DEFAULT_KEYS
 from musicdock.sources.base import SourceError
-from musicdock.sources.fma import build_target, extract_track_info, parse_search_page
+from musicdock.sources.fma import (
+    build_target,
+    extract_cover_url,
+    extract_track_info,
+    parse_search_page,
+)
 from musicdock.sources.internetarchive import build_tracks, normalize_files
 from musicdock.sources.jamendo import call_token, cover_url, pick_stream
 
@@ -131,3 +136,14 @@ def test_overseas_sources_registered():
     assert BY_KEY["fma"].supports_lossless is True
     assert "jamendo" in DEFAULT_KEYS and "fma" in DEFAULT_KEYS
     assert "internetarchive" not in DEFAULT_KEYS
+
+
+def test_fma_extract_cover_prefers_original_file():
+    markup = (
+        '<img src="https://freemusicarchive.org/image/?file=images%2Falbums%2Fa.jpg'
+        '&amp;width=400&amp;height=400&amp;type=album">'
+    )
+    assert extract_cover_url(markup) == (
+        "https://files.freemusicarchive.org/storage-freemusicarchive-org/images/albums/a.jpg"
+    )
+    assert extract_cover_url("<p>没有图</p>") == ""

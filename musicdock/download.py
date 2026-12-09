@@ -16,7 +16,8 @@ from typing import Any
 
 import httpx
 
-from .config import DOWNLOAD_CHUNK, MAX_COVER_BYTES, MUSIC_DIR, ensure_dirs
+from .config import DOWNLOAD_CHUNK, MUSIC_DIR, ensure_dirs
+from .cover import resolve_cover, save_cover
 from .http import FetchError, make_client, sniff_ext
 from .library import Library
 from .lyrics import LyricsService
@@ -297,7 +298,7 @@ class DownloadManager:
         job.bytes_total = size
         self._emit({"type": "job", "job": job.to_dict()})
 
-        cover = await self._fetch_cover(job.track.cover_url, self._client)
+        cover, _ = await resolve_cover(self._client, job.track)
         lyric_payload = {"lrc": "", "translated": False}
         try:
             lyric_payload = await asyncio.wait_for(
@@ -309,6 +310,7 @@ class DownloadManager:
         embed_metadata(part_path, job.track, lrc, cover)
         part_path.replace(final_path)
         save_lrc(final_path, lrc)
+        save_cover(final_path, cover)
         size = final_path.stat().st_size
 
         item = self.library.add(
@@ -389,28 +391,6 @@ class DownloadManager:
             return written
         finally:
             await response.aclose()
-
-    async def _fetch_cover(
-        self, url: str, client: httpx.AsyncClient
-    ) -> bytes:
-        if not url or not url.startswith("http"):
-            return b""
-        try:
-            async with client.stream(
-                "GET", url, timeout=httpx.Timeout(10.0, connect=5.0)
-            ) as response:
-                if response.status_code >= 400:
-                    return b""
-                data = b""
-                async for chunk in response.aiter_bytes(32 * 1024):
-                    data += chunk
-                    if len(data) > MAX_COVER_BYTES:
-                        return b""
-                if data.startswith((b"\xff\xd8\xff", b"\x89PNG")):
-                    return data
-        except httpx.HTTPError:
-            return b""
-        return b""
 
     def _fail(self, job: DownloadJob, message: str) -> None:
         job.status = "failed"
