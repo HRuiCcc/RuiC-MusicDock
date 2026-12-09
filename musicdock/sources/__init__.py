@@ -6,6 +6,9 @@ from .audius import AudiusSource
 from .base import MusicSource, SourceError
 from .ccmixter import CCMixterSource
 from .fivesing import FiveSingSource
+from .fma import FreeMusicArchiveSource
+from .internetarchive import InternetArchiveSource
+from .jamendo import JamendoSource
 from .kugou import KugouSource
 from .kuwo import KuwoSource
 from .netease import NeteaseSource
@@ -19,8 +22,11 @@ ALL_SOURCES: list[MusicSource] = [
     AudiusSource(),
     CCMixterSource(),
     WikimediaSource(),
+    JamendoSource(),
+    FreeMusicArchiveSource(),
     QQSource(),
     KugouSource(),
+    InternetArchiveSource(),
 ]
 
 BY_KEY: dict[str, MusicSource] = {source.key: source for source in ALL_SOURCES}

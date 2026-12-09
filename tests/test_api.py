@@ -16,7 +16,7 @@ def test_health_and_sources():
 
         sources = client.get("/api/sources").json()["sources"]
         keys = {item["key"] for item in sources}
-        assert {"netease", "kuwo", "audius", "wikimedia"} <= keys
+        assert {"netease", "kuwo", "audius", "wikimedia", "jamendo", "fma", "internetarchive"} <= keys
 
 
 def test_settings_roundtrip(tmp_path: Path):

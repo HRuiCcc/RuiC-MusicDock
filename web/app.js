@@ -12,6 +12,9 @@ const SOURCE_WEIGHT = {
   audius: 5,
   ccmixter: 5,
   wikimedia: 5,
+  jamendo: 4,
+  fma: 4,
+  internetarchive: 3,
   "5sing": 2,
 };
 const LOW_PRIORITY_WORDS = ["伴奏", "翻唱", "原唱", "cover", "karaoke", "ktv", "纯音乐"];
@@ -388,9 +391,27 @@ async function loadSources() {
     }
     const valid = new Set(state.sources.map((source) => source.key));
     const initial = Array.isArray(saved) ? saved.filter((key) => valid.has(key)) : null;
+    // 新版本新增的音源（浏览器里从没见过）自动并入默认选择，用户自己关掉的保持关闭
+    let known = null;
+    try {
+      known = JSON.parse(localStorage.getItem("musicdock.sources.known") || "null");
+    } catch {
+      known = null;
+    }
+    let merged = initial;
+    if (initial && initial.length) {
+      const seen = new Set(Array.isArray(known) ? known : initial);
+      for (const source of state.sources) {
+        if (!seen.has(source.key) && source.default_enabled && !merged.includes(source.key)) {
+          merged = [...merged, source.key];
+        }
+      }
+    }
     state.enabled = new Set(
-      initial && initial.length ? initial : state.sources.filter((source) => source.default_enabled).map((source) => source.key)
+      merged && merged.length ? merged : state.sources.filter((source) => source.default_enabled).map((source) => source.key)
     );
+    localStorage.setItem("musicdock.sources.known", JSON.stringify(state.sources.map((source) => source.key)));
+    if (merged && merged.length) localStorage.setItem("musicdock.sources", JSON.stringify(merged));
     if (!state.enabled.size) state.enabled.add(state.sources[0].key);
     renderSourceFilter();
     renderSourceBoard();

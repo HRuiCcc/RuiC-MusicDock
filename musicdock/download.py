@@ -43,6 +43,19 @@ _STATUS_TEXT = {
 }
 
 
+def _suspicious_payload(content_type: str, head: bytes) -> bool:
+    """判断拿到的是不是错误页。
+
+    Jamendo 这类站点会用 text/html 声明真正的音频文件，所以先看文件头：
+    只要能认出音频容器就放行，认不出才结合 Content-Type 判错。
+    """
+    if sniff_ext(head):
+        return False
+    if content_type.startswith(("text/html", "application/json")):
+        return True
+    return head.lstrip().startswith((b"<", b"{", b"["))
+
+
 @dataclass
 class DownloadJob:
     track: Track
@@ -336,8 +349,6 @@ class DownloadManager:
             if response.status_code >= 400:
                 raise FetchError(f"音频地址返回 HTTP {response.status_code}")
             content_type = response.headers.get("Content-Type", "").lower()
-            if content_type.startswith("text/html") or content_type.startswith("application/json"):
-                raise FetchError("音频地址返回的不是音频文件（可能是解析失效）")
             total = int(response.headers.get("Content-Length") or 0) or target.size
             job.bytes_total = total
             written = 0
@@ -356,7 +367,9 @@ class DownloadManager:
                             detected = sniff_ext(head)
                             if detected and target.ext == "mp3":
                                 target.ext = detected
-                            if not detected and head.lstrip().startswith((b"<", b"{", b"[")):
+                            if not detected and (
+                                _suspicious_payload(content_type, head)
+                            ):
                                 raise FetchError("下载到的内容不是音频（解析地址已失效）")
                     handle.write(chunk)
                     written += len(chunk)
