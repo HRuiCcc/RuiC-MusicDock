@@ -28,7 +28,7 @@ from .lyrics import LyricsService
 from .models import Track
 from .playlist import fetch_playlist
 from .search import SearchService
-from .tagging import read_cover
+from .tagging import read_cover, read_lyrics
 from .textutils import sanitize_filename
 import httpx
 
@@ -335,6 +335,49 @@ def create_app() -> FastAPI:
         if not path.is_file():
             raise HTTPException(status_code=404, detail="音频文件已被移动或删除")
         return _stream_file(path, request)
+
+    @app.get("/api/library/{item_id}/lyrics")
+    async def library_lyrics(request: Request, item_id: int):
+        library: Library = request.app.state.library
+        item = library.get(item_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="记录不存在")
+        path = Path(item["path"])
+        lrc = ""
+        source = ""
+        if path.is_file():
+            lrc_path = path.with_suffix(".lrc")
+            if lrc_path.is_file():
+                try:
+                    lrc = lrc_path.read_text(encoding="utf-8")
+                    source = "本地文件"
+                except OSError:
+                    lrc = ""
+            if not lrc.strip():
+                lrc = read_lyrics(path)
+                source = "内嵌标签" if lrc else ""
+        if not lrc.strip():
+            # 下载时没配到歌词的，播放时再按标题 + 歌手在线找一次
+            track = Track(
+                source=str(item["source"]),
+                source_id=str(item["source_id"]),
+                title=str(item["title"]),
+                artists=list(item["artists"]),
+                album=str(item.get("album") or ""),
+                duration=int(item.get("duration") or 0),
+                cover_url=str(item.get("cover_url") or ""),
+            )
+            try:
+                service: LyricsService = request.app.state.lyrics
+                async with make_client() as client:
+                    payload = await asyncio.wait_for(
+                        service.get(client, track), timeout=15
+                    )
+                lrc = str(payload.get("lrc") or "")
+                source = str(payload.get("source") or "") if lrc else ""
+            except Exception:
+                lrc = ""
+        return {"lrc": lrc, "source": source, "matched": False}
 
     @app.get("/api/library/{item_id}/cover")
     async def library_cover(request: Request, item_id: int):

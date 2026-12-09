@@ -42,6 +42,7 @@ const state = {
   searchSource: null,
   libraryFilter: "",
   animatedRows: new Set(),
+  lyrics: { lines: [], active: -1, token: 0 },
 };
 
 let blankTemplate = null;
@@ -319,6 +320,8 @@ function bindGlobalEvents() {
 
   $("#playerToggle").addEventListener("click", togglePlayback);
   $("#playerClose").addEventListener("click", closePlayer);
+  $("#playerLyrics").addEventListener("click", toggleLyrics);
+  initLyricsDrag();
   $("#playerSeek").addEventListener("input", (event) => {
     const audio = $("#audio");
     if (Number.isFinite(audio.duration) && audio.duration > 0) {
@@ -1304,6 +1307,180 @@ async function handleLibraryAction(event) {
   }
 }
 
+/* ---------- 歌词（顶部单行，可拖动） ---------- */
+
+const LRC_TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+const LYRICS_POS_KEY = "musicdock.lyrics.pos";
+
+function parseLrc(text) {
+  const lines = [];
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const stamps = [...raw.matchAll(LRC_TIME)];
+    const content = raw.replace(/\[[^\]]*\]/g, "").trim();
+    if (!stamps.length || !content) continue;
+    for (const match of stamps) {
+      const fraction = match[3] ? Number(`0.${match[3].padEnd(3, "0")}`) : 0;
+      lines.push({
+        time: Number(match[1]) * 60 + Number(match[2]) + fraction,
+        text: content,
+      });
+    }
+  }
+  return lines.sort((a, b) => a.time - b.time);
+}
+
+function setLyricText(text) {
+  $("#lyricsText").textContent = text;
+}
+
+function resetLyrics() {
+  state.lyrics.lines = [];
+  state.lyrics.active = -1;
+  state.lyrics.token += 1;
+  if (!$("#lyricsFloat").hidden) setLyricText("正在加载歌词…");
+}
+
+async function loadLyrics() {
+  const playing = state.playing;
+  if (!playing) return;
+  const token = ++state.lyrics.token;
+  state.lyrics.lines = [];
+  state.lyrics.active = -1;
+  if (!$("#lyricsFloat").hidden) setLyricText("正在加载歌词…");
+  const url =
+    playing.kind === "library"
+      ? `/api/library/${playing.id}/lyrics`
+      : `/api/lyrics/${encodeURIComponent(playing.uid)}`;
+  try {
+    const payload = await api(url);
+    if (token !== state.lyrics.token) return;
+    const lines = parseLrc(payload?.lrc);
+    state.lyrics.lines = lines;
+    if (!lines.length) {
+      setLyricText("这首暂时没有歌词");
+      return;
+    }
+    syncLyrics($("#audio").currentTime || 0, true);
+  } catch {
+    if (token !== state.lyrics.token) return;
+    setLyricText("歌词加载失败");
+  }
+}
+
+function syncLyrics(current = 0, force = false) {
+  const lines = state.lyrics.lines;
+  if (!lines.length) return;
+  let index = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].time <= current + 0.12) index = i;
+    else break;
+  }
+  if (index === state.lyrics.active && !force) return;
+  state.lyrics.active = index;
+  if (index >= 0) setLyricText(lines[index].text);
+}
+
+function toggleLyrics() {
+  const node = $("#lyricsFloat");
+  const open = node.hidden;
+  node.hidden = !open;
+  $("#playerLyrics").classList.toggle("is-on", open);
+  if (!open) return;
+  if (!state.lyrics.lines.length) loadLyrics();
+  else syncLyrics($("#audio").currentTime || 0, true);
+}
+
+function clampLyricsPosition() {
+  const node = $("#lyricsFloat");
+  if (node.hidden || !node.style.left) return;
+  const left = Math.min(
+    Math.max(0, parseFloat(node.style.left) || 0),
+    Math.max(0, window.innerWidth - node.offsetWidth)
+  );
+  const top = Math.min(
+    Math.max(0, parseFloat(node.style.top) || 0),
+    Math.max(0, window.innerHeight - node.offsetHeight)
+  );
+  node.style.left = `${left}px`;
+  node.style.top = `${top}px`;
+}
+
+function initLyricsDrag() {
+  const node = $("#lyricsFloat");
+  try {
+    const saved = JSON.parse(localStorage.getItem(LYRICS_POS_KEY) || "null");
+    if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+      node.style.transform = "none";
+      node.style.left = `${saved.left}px`;
+      node.style.top = `${saved.top}px`;
+      clampLyricsPosition();
+    }
+  } catch {
+    /* 位置记录坏了就用默认的顶部居中 */
+  }
+
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let originLeft = 0;
+  let originTop = 0;
+
+  node.addEventListener("pointerdown", (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    const rect = node.getBoundingClientRect();
+    dragging = true;
+    node.classList.add("is-dragging");
+    node.style.transform = "none";
+    node.style.left = `${rect.left}px`;
+    node.style.top = `${rect.top}px`;
+    originLeft = rect.left;
+    originTop = rect.top;
+    startX = event.clientX;
+    startY = event.clientY;
+    try {
+      node.setPointerCapture(event.pointerId);
+    } catch {
+      /* 某些浏览器拿不到指针捕获，不影响拖动 */
+    }
+    event.preventDefault();
+  });
+
+  node.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    const left = Math.min(
+      Math.max(0, originLeft + event.clientX - startX),
+      Math.max(0, window.innerWidth - node.offsetWidth)
+    );
+    const top = Math.min(
+      Math.max(0, originTop + event.clientY - startY),
+      Math.max(0, window.innerHeight - node.offsetHeight)
+    );
+    node.style.left = `${left}px`;
+    node.style.top = `${top}px`;
+  });
+
+  const finish = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    node.classList.remove("is-dragging");
+    try {
+      node.releasePointerCapture(event.pointerId);
+    } catch {
+      /* 指针已经释放 */
+    }
+    localStorage.setItem(
+      LYRICS_POS_KEY,
+      JSON.stringify({
+        left: Math.round(parseFloat(node.style.left) || 0),
+        top: Math.round(parseFloat(node.style.top) || 0),
+      })
+    );
+  };
+  node.addEventListener("pointerup", finish);
+  node.addEventListener("pointercancel", finish);
+  window.addEventListener("resize", clampLyricsPosition);
+}
+
 /* ---------- 播放器 ---------- */
 
 async function playTrack(track) {
@@ -1314,6 +1491,8 @@ async function playTrack(track) {
   const audio = $("#audio");
   state.playing = { ...track, kind: "preview" };
   ambientPulse();
+  resetLyrics();
+  if (!$("#lyricsFloat").hidden) loadLyrics();
   if (track.cover_url && /^https?:\/\//i.test(track.cover_url)) {
     $("#playerCover").src = track.cover_url;
     $("#playerCover").hidden = false;
@@ -1339,6 +1518,8 @@ function playLibraryItem(item) {
   const audio = $("#audio");
   state.playing = { ...item, uid: `library:${item.id}`, kind: "library" };
   ambientPulse();
+  resetLyrics();
+  if (!$("#lyricsFloat").hidden) loadLyrics();
   if (item.cover_url && /^https?:\/\//i.test(item.cover_url)) {
     $("#playerCover").src = item.cover_url;
     $("#playerCover").hidden = false;
@@ -1371,6 +1552,7 @@ function updatePlayerProgress() {
   $("#playerNow").textContent = fmtDuration(current);
   $("#playerTotal").textContent = duration ? fmtDuration(duration) : "--:--";
   if (duration > 0) $("#playerSeek").value = String(Math.round((current / duration) * 1000));
+  syncLyrics(current);
 }
 
 function closePlayer() {
@@ -1380,6 +1562,9 @@ function closePlayer() {
   audio.load();
   state.playing = null;
   $("#player").hidden = true;
+  $("#lyricsFloat").hidden = true;
+  $("#playerLyrics").classList.remove("is-on");
+  resetLyrics();
   document.body.classList.remove("player-open", "is-playing");
   renderResults();
 }

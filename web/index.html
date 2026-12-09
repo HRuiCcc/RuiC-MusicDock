@@ -254,6 +254,11 @@
     </div>
   </div>
 
+  <div class="lyrics-float" id="lyricsFloat" hidden title="按住可拖动">
+    <span class="lyrics-grip" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="lyrics-text" id="lyricsText">歌词</span>
+  </div>
+
   <div class="player" id="player" hidden>
     <img class="player-cover" id="playerCover" alt="">
     <div class="player-meta">
@@ -270,6 +275,7 @@
       <span class="mono" id="playerTotal">0:00</span>
     </div>
     <span class="player-badge" id="playerBadge">试听</span>
+    <button class="icon-btn" id="playerLyrics" type="button" aria-label="显示歌词" title="歌词"><svg><use href="#i-list"/></svg></button>
     <button class="icon-btn" id="playerClose" type="button" aria-label="关闭播放器"><svg><use href="#i-close"/></svg></button>
     <audio id="audio" preload="metadata"></audio>
   </div>

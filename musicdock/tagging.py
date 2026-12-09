@@ -53,6 +53,40 @@ def read_cover(path: Path) -> bytes:
     return b""
 
 
+def read_lyrics(path: Path) -> str:
+    """从已下载的文件里读内嵌歌词，读不到返回空串。"""
+    try:
+        from mutagen import File as MutagenFile
+
+        audio = MutagenFile(str(path))
+    except Exception:
+        return ""
+    tags = getattr(audio, "tags", None)
+    if audio is None or tags is None:
+        return ""
+    getall = getattr(tags, "getall", None)
+    if callable(getall):
+        try:
+            frames = getall("USLT")
+        except Exception:
+            frames = []
+        if frames:
+            return str(getattr(frames[0], "text", "") or "").strip()
+    for key in ("lyrics", "LYRICS", "©lyr", "unsyncedlyrics", "UNSYNCEDLYRICS"):
+        try:
+            value = tags.get(key)
+        except Exception:
+            continue
+        if not value:
+            continue
+        if isinstance(value, list):
+            value = value[0]
+        text = str(value).strip()
+        if text:
+            return text
+    return ""
+
+
 def _cover_mime(data: bytes) -> str | None:
     if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
