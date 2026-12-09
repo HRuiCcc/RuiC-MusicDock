@@ -12,6 +12,12 @@ from .config import MAX_FILENAME_BYTES
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _UNSAFE_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+# Windows 不允许把这些名字当文件名（大小写不敏感，带扩展名也不行）
+_WINDOWS_RESERVED = {
+    "con", "prn", "aux", "nul",
+    *(f"com{index}" for index in range(1, 10)),
+    *(f"lpt{index}" for index in range(1, 10)),
+}
 _EMOJI_RE = re.compile(
     "[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF\uFE0F]"
 )
@@ -46,6 +52,8 @@ def sanitize_filename(name: str, max_bytes: int = MAX_FILENAME_BYTES) -> str:
     if len(value.encode("utf-8")) > max_bytes:
         encoded = value.encode("utf-8")[:max_bytes]
         value = encoded.decode("utf-8", "ignore").rstrip(" .") or "未命名"
+    if value.split(".", 1)[0].strip().lower() in _WINDOWS_RESERVED:
+        value = f"_{value}"
     return value
 
 

@@ -13,6 +13,15 @@ def test_sanitize_filename_strips_emoji_and_trims():
     assert sanitize_filename("   ") == "未命名"
 
 
+def test_sanitize_filename_avoids_windows_reserved_names():
+    # Windows 不允许把 CON/NUL/COM1 这类名字当文件名
+    assert sanitize_filename("CON") == "_CON"
+    assert sanitize_filename("nul.mp3") == "_nul.mp3"
+    assert sanitize_filename("COM1") == "_COM1"
+    assert sanitize_filename("lpt9.wav") == "_lpt9.wav"
+    assert sanitize_filename("コンサート") == "コンサート"
+
+
 def test_sanitize_filename_caps_utf8_bytes():
     name = sanitize_filename("歌" * 200)
     assert len(name.encode("utf-8")) <= 180

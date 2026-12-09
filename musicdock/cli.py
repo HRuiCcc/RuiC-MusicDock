@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 import threading
 import time
@@ -32,6 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default=HOST)
     serve.add_argument("--port", type=int, default=PORT)
     serve.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
+    serve.add_argument(
+        "--log-file",
+        default="",
+        help="把服务日志追加写入文件（Windows 计划任务自启时用）",
+    )
 
     search = sub.add_parser("search", help="在终端搜索")
     search.add_argument("keyword")
@@ -49,12 +55,38 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _force_utf8_stdio() -> None:
+    """Windows 控制台/重定向默认走 GBK，统一成 UTF-8 并容错。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
+def _redirect_output(path: str) -> None:
+    """把 stdout/stderr 接到文件；pythonw 启动时本来就没有控制台。"""
+    target = Path(path).expanduser()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stream = open(target, "a", encoding="utf-8", buffering=1)
+    sys.stdout = stream
+    sys.stderr = stream
+
+
 def main(argv: list[str] | None = None) -> int:
+    _force_utf8_stdio()
     ensure_dirs()
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command in {None, "serve"}:
-        return _serve(getattr(args, "host", HOST), getattr(args, "port", PORT), getattr(args, "no_open", False))
+        return _serve(
+            getattr(args, "host", HOST),
+            getattr(args, "port", PORT),
+            getattr(args, "no_open", False),
+            getattr(args, "log_file", ""),
+        )
     if args.command == "search":
         return asyncio.run(_search(args.keyword, args.sources, args.limit))
     if args.command == "download":
@@ -65,7 +97,12 @@ def main(argv: list[str] | None = None) -> int:
     return 1
 
 
-def _serve(host: str, port: int, no_open: bool) -> int:
+def _serve(host: str, port: int, no_open: bool, log_file: str = "") -> int:
+    if log_file:
+        _redirect_output(log_file)
+    elif sys.stdout is None:  # pythonw 启动：没有控制台，日志丢到空设备
+        _redirect_output(os.devnull)
+
     import uvicorn
 
     url = f"http://{'127.0.0.1' if host in {'0.0.0.0', '::'} else host}:{port}"

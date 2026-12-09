@@ -5,8 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-import subprocess
-import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -26,6 +24,7 @@ from .http import make_client
 from .library import Library
 from .lyrics import LyricsService
 from .models import Track
+from .platform_utils import open_folder, reveal_path
 from .playlist import fetch_playlist
 from .search import SearchService
 from .tagging import read_cover, read_lyrics
@@ -415,12 +414,7 @@ def create_app() -> FastAPI:
         if not path.exists():
             raise HTTPException(status_code=404, detail="文件不存在")
         try:
-            if sys.platform == "darwin":
-                subprocess.Popen(["open", "-R", str(path)])
-            elif sys.platform.startswith("win"):
-                subprocess.Popen(["explorer", "/select,", str(path)])
-            else:
-                subprocess.Popen(["xdg-open", str(path.parent)])
+            reveal_path(path)
         except OSError as exc:
             raise HTTPException(status_code=500, detail=f"无法打开文件夹：{exc}") from exc
         return {"ok": True}
@@ -431,12 +425,7 @@ def create_app() -> FastAPI:
         folder = Path(library.settings().get("save_dir", MUSIC_DIR)).expanduser()
         folder.mkdir(parents=True, exist_ok=True)
         try:
-            if sys.platform == "darwin":
-                subprocess.Popen(["open", str(folder)])
-            elif sys.platform.startswith("win"):
-                subprocess.Popen(["explorer", str(folder)])
-            else:
-                subprocess.Popen(["xdg-open", str(folder)])
+            open_folder(folder)
         except OSError as exc:
             raise HTTPException(status_code=500, detail=f"无法打开文件夹：{exc}") from exc
         return {"ok": True, "path": str(folder)}
