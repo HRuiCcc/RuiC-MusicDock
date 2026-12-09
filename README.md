@@ -23,7 +23,7 @@
 - **下载队列**：2 并发、实时进度、速度、取消；SSE 推送，刷新页面不丢正在跑的任务视图。
 - **本地曲库**：SQLite 记录，支持筛选、Range 播放、Finder 定位、下载封面、删除文件。
 - **歌单导入**：网易云、酷我、QQ 音乐公开歌单，解析后批量入队。
-- **跨源歌词**：优先用歌曲所在音源，缺失时按标题与时长去网易云匹配。
+- **跨源歌词**：优先用歌曲所在音源，缺失时按标题与时长去网易云匹配；播放时顶部显示单行歌词条，跟着进度逐句更新，按住可以拖到任意位置，位置会记住。
 - **分享式链接**：`?q=关键词` 直接打开搜索结果。
 - **响应式界面**：桌面与手机都能用；手机端保留音质标记。
 
@@ -194,7 +194,7 @@ RuiC-MusicDock/
 │   ├── quality.py        # 音质归一化
 │   └── sources/          # 十一个音源适配器 + 公开镜像
 ├── web/                  # 无构建步骤的原生前端
-├── tests/                # 40 个单元/API 测试
+├── tests/                # 42 个单元/API 测试
 ├── scripts/              # 安装、启动、launchd
 ├── docs/screenshots/
 └── assets/
@@ -215,6 +215,7 @@ RuiC-MusicDock/
 | GET | `/api/library?q=&limit=` | 本地曲库 |
 | GET | `/api/library/{id}/stream` | 本地播放，支持 Range |
 | GET | `/api/library/{id}/cover` | 下载专辑封面（优先读内嵌，其次远程） |
+| GET | `/api/library/{id}/lyrics` | 本地歌词（同名 .lrc → 内嵌标签 → 在线兜底） |
 | POST | `/api/library/{id}/reveal` | 在 Finder 中显示 |
 | DELETE | `/api/library/{id}?delete_file=true` | 删除记录与文件 |
 | POST | `/api/playlist` | 解析歌单，body `{url}` |
@@ -242,7 +243,7 @@ source .venv/bin/activate
 pytest -q
 ```
 
-当前 40 项测试覆盖音质归一、文件名清洗、歌单识别、设置读写、Range 播放、删除文件、下载参数校验、封面格式识别与落盘，以及三个海外音源的解析逻辑（Jamendo 取流顺序、FMA 行内 JSON 与封面、互联网档案馆文件筛选与码率估算）。
+当前 42 项测试覆盖音质归一、文件名清洗、歌单识别、设置读写、Range 播放、删除文件、下载参数校验、封面格式识别与落盘、歌词文件读取，以及三个海外音源的解析逻辑（Jamendo 取流顺序、FMA 行内 JSON 与封面、互联网档案馆文件筛选与码率估算）。
 
 ## 已知边界
 
