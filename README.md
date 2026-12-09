@@ -73,6 +73,18 @@
 
 HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时，互联网档案馆、FMA 这些海外源会自动可用；连不上时只影响它自己，不拖累别的音源。
 
+## 下载安装（Windows）
+
+不想碰命令行就直接下安装包（[最新版本](https://github.com/HRuiCcc/RuiC-MusicDock/releases/latest)）：
+
+| 文件 | 说明 |
+| --- | --- |
+| `MusicDock-Setup-1.0.0.exe` | **安装版**：装到 `%LOCALAPPDATA%\Programs\MusicDock`，带开始菜单/桌面快捷方式与卸载项，可选开机自启；单用户安装，不需要管理员权限 |
+| `MusicDock-1.0.0-portable-win64.zip` | **绿色版**：解压后双击 `MusicDock.exe` 直接用，不写注册表 |
+
+双击后会在本机起服务并自动打开 <http://127.0.0.1:8765>；程序已经在跑时再次双击，只会把界面叫到前面，不会重复起进程。
+自己打包的方法见 [docs/WINDOWS.md](docs/WINDOWS.md#五自己打安装包)。
+
 ## 快速开始
 
 环境要求：Windows 10/11、macOS、Linux，Python 3.11+。不需要 ffmpeg，也不需要 Node.js。

@@ -93,3 +93,49 @@ Windows 没有「删了也照样能读」这一说：文件被播放器或杀毒
 - 网易云无损依赖第三方公开镜像，镜像 503 时会自动回落 320K/128K。
 - 单用户本地工具，**没有鉴权**，只监听 `127.0.0.1`，不要改成 `0.0.0.0`。
 - 端口被占用时先杀掉占用进程：`Get-NetTCPConnection -LocalPort 8765 -State Listen`。
+
+## 五、自己打安装包
+
+仓库里有 `packaging/`，用 PyInstaller 打桌面程序 + Inno Setup 封安装包：
+
+```powershell
+# 先装 Inno Setup 6（一次性）：winget install JRSoftware.InnoSetup
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+```
+
+产物：
+
+| 路径 | 说明 |
+| --- | --- |
+| `dist\MusicDock\MusicDock.exe` | 免安装目录版，整个 `dist\MusicDock` 拷走就能双击运行 |
+| `dist\installer\MusicDock-Setup-<版本>.exe` | 安装包，单用户安装（`PrivilegesRequired=lowest`，不弹 UAC） |
+
+打包相关文件：
+
+| 文件 | 作用 |
+| --- | --- |
+| `packaging/musicdock_app.py` | 桌面入口：已启动就只开浏览器，否则起服务；没有控制台，异常用系统消息框报 |
+| `packaging/MusicDock.spec` | PyInstaller 配置；`web/`、`assets/` 打进 `_internal`，`musicdock` 全量子模块显式收集（uvicorn 用字符串导入，静态分析看不到） |
+| `packaging/MusicDock.iss` | Inno Setup 脚本：装到 `%LOCALAPPDATA%\Programs\MusicDock`，开始菜单三项（启动/停止/卸载）、可选桌面图标与开机自启 |
+| `packaging/musicdock.ico` | 由 `assets/logo.svg` 渲染的多尺寸图标 |
+| `packaging/Languages/ChineseSimplified.isl` | Inno Setup 官方简体中文语言文件（内嵌一份，编译时不联网） |
+
+打包时踩到的两个坑：
+
+1. **uvicorn 用字符串导入**：`uvicorn.run("musicdock.api:app")` 静态分析看不见，
+   不写 `collect_submodules("musicdock")`，打出来能启动但一加载就报
+   `Could not import module "musicdock.api"`。
+2. **窗口程序没有 stdout**：`console=False` 时 `sys.stdout` 是 `None`，必须靠
+   `--log-file` 落日志、靠 `MessageBoxW` 报错，否则崩了就是双击一下什么都没发生。
+
+装完后的实测（本机）：
+
+| 项 | 结果 |
+| --- | --- |
+| 静默安装 | 退出码 0，98 个文件 / 38 MB 落到 `%LOCALAPPDATA%\Programs\MusicDock` |
+| 开始菜单 | `MusicDock 音乐坞.lnk`、`停止 MusicDock.lnk`、`卸载 MusicDock.lnk` 三项齐全 |
+| 注册表 | 卸载项 `MusicDock 音乐坞 1.0.0` 正常写入 HKCU |
+| 运行 | 双击后 `/api/health` 200、页面 200、搜索可用 |
+| 单实例 | 再点一次：第二个进程立刻退出，全局只有 1 个 `MusicDock.exe` |
+| 卸载 | 目录、开始菜单、注册表全部清干净 |
+
