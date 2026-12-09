@@ -60,24 +60,16 @@
 | 互联网档案馆 | ✅ | ✅ | ✅ 常有 FLAC | — | — | 默认关闭；公共版权 / 独立厂牌 / 现场录音，需能访问 archive.org |
 
 
-### 海外音源是怎么选的
+### 海外音源
 
-这批海外音源是对着 [musicdl](https://github.com/CharlesPikachu/musicdl) 的音源清单逐家核过的（Jamendo、FMA、Deezer、Spotify、Apple Music、TIDAL、Qobuz、SoundCloud、JioSaavn、JOOX、Suno、OpenGameArt……）。筛选标准只有三条：**不要账号或令牌、不碰 DRM、能拿到完整音频文件**；再加一条现实约束——本机要连得上。
+这批海外音源是对着 [musicdl](https://github.com/CharlesPikachu/musicdl) 的音源清单核对的，只接入**不需要账号、不碰 DRM、能拿到完整音频文件**的平台：
 
-| 平台 | 结论 | 原因 |
-| --- | --- | --- |
-| Jamendo | 已接入 | 站内公开接口，带一个按路径现算的签名头即可，不用 client_id；有整首下载流 |
-| Free Music Archive | 已接入 | 搜索页与曲目页都内嵌 JSON，`fileUrl` 是直链 |
-| Internet Archive | 已接入（默认关闭） | 公开文件，常有 FLAC；条目检索要能访问 archive.org |
-| Audius / ccMixter / 维基共享资源 | 早已接入 | 公开 API 或直链 |
-| Spotify、Apple Music | 不接 | 公开接口只给元数据和 30 秒试听；整首要账号令牌 + DRM 解密，和本项目「不登录、不破解 DRM」的底线冲突 |
-| Deezer、TIDAL、Qobuz | 不接 | 同上：只给预览，或需要付费账号与解密密钥 |
-| SoundCloud | 不接 | 现在绝大多数曲目只给 HLS 分片，拼接要 ffmpeg；公开的 progressive MP3 越来越少 |
-| OpenGameArt | 不接 | 现版搜索页的结果由前端动态加载，HTML 里拿不到曲目条目，musicdl 用的那套静态解析已经失效 |
-| JioSaavn、JOOX、Suno | 不接 | JioSaavn 的直链带 DRM 标记且需要解密；JOOX / Suno 需要账号 |
-| YouTube / Bandcamp | 不接 | 要额外抓取与转码，前者还得引 yt-dlp 这类重依赖 |
-
-> 上表标「不接」的不是漏做，是按项目自己的三条底线判断后主动不接：宁可少一个源，也不把「需要登录 / 破解 DRM / 绕付费墙」的东西塞进来。
+| 平台 | 接入方式 |
+| --- | --- |
+| Jamendo | 站内公开接口，带一个按路径现算的签名头即可，不用 client_id；有整首下载流 |
+| Free Music Archive | 搜索页与曲目页都内嵌 JSON，`fileUrl` 是直链 |
+| Internet Archive | 公开文件，常有 FLAC；条目检索要能访问 archive.org（默认关闭） |
+| Audius / ccMixter / 维基共享资源 | 早已接入，公开 API 或直链 |
 
 HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时，互联网档案馆、FMA 这些海外源会自动可用；连不上时只影响它自己，不拖累别的音源。
 
