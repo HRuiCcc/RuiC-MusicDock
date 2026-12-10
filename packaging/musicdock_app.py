@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -16,7 +17,7 @@ from pathlib import Path
 
 APP_NAME = "MusicDock"
 HOST = "127.0.0.1"
-PORT = 8765
+PORT = int(os.getenv("MUSICDOCK_PORT", "8765"))
 APP_URL = f"http://{HOST}:{PORT}"
 
 

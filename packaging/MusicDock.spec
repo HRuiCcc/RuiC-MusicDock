@@ -5,6 +5,7 @@
     python -m PyInstaller MusicDock.spec --noconfirm
 """
 
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -57,7 +58,7 @@ exe = EXE(
     upx=False,
     console=False,  # 窗口程序：不弹黑框
     disable_windowed_traceback=False,
-    icon=str(ROOT / "musicdock.ico"),
+    icon=str(ROOT / "musicdock.ico") if sys.platform.startswith("win") else None,
 )
 
 coll = COLLECT(
@@ -69,3 +70,24 @@ coll = COLLECT(
     upx_exclude=[],
     name="MusicDock",
 )
+
+if sys.platform == "darwin":
+    # macOS 用 .app：同一个 COLLECT 目录加一层 Bundle，图标与 info.plist 单独给
+    app = BUNDLE(
+        coll,
+        name="MusicDock.app",
+        icon=str(ROOT / "musicdock.icns"),
+        bundle_identifier="com.ruic.musicdock",
+        info_plist={
+            "CFBundleName": "MusicDock",
+            "CFBundleDisplayName": "音乐坞",
+            "CFBundleIdentifier": "com.ruic.musicdock",
+            "CFBundleShortVersionString": "1.0.0",
+            "CFBundleVersion": "1.0.0",
+            "CFBundlePackageType": "APPL",
+            "LSMinimumSystemVersion": "11.0",
+            "LSApplicationCategoryType": "public.app-category.music",
+            "NSHighResolutionCapable": True,
+            "NSHumanReadableCopyright": "MIT License",
+        },
+    )

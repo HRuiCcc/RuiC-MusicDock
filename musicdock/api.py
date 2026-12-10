@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,7 +36,17 @@ from .sources import BY_KEY, get_source, source_infos
 from .sources import mirrors
 from .sources.base import SourceError
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+def _resolve_web_dir() -> Path:
+    """PyInstaller 打包后静态文件在 _MEIPASS/web，源码运行时在项目根目录。"""
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        bundled = Path(base) / "web"
+        if bundled.is_dir():
+            return bundled
+    return Path(__file__).resolve().parent.parent / "web"
+
+
+WEB_DIR = _resolve_web_dir()
 _AUDIO_TYPES = {
     "mp3": "audio/mpeg",
     "flac": "audio/flac",
