@@ -85,6 +85,21 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 双击后会在本机起服务并自动打开 <http://127.0.0.1:8765>；程序已经在跑时再次双击，只会把界面叫到前面，不会重复起进程。
 自己打包的方法见 [docs/WINDOWS.md](docs/WINDOWS.md#五自己打安装包)。
 
+## 下载安装包
+
+不想装 Python？直接下打包好的桌面版（[最新 Release](https://github.com/HRuiCcc/RuiC-MusicDock/releases/latest)）：
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| macOS（Apple Silicon） | `MusicDock-1.0.0-macOS-arm64.dmg` | 打开后把 `MusicDock` 拖进 `Applications` |
+| macOS 绿色版 | `MusicDock-1.0.0-macOS-arm64.zip` | 解压后双击 `MusicDock.app` |
+| Windows | `MusicDock-Setup-1.0.0.exe` | 安装版，带开始菜单 / 桌面快捷方式 |
+| Windows 绿色版 | `MusicDock-1.0.0-portable-win64.zip` | 解压即用，不写注册表 |
+
+macOS 版没有做 Apple 公证：首次打开会被 Gatekeeper 拦下，右键点 `MusicDock` → 打开即可；也可以在终端执行 `xattr -dr com.apple.quarantine /Applications/MusicDock.app`。
+
+自己打包 macOS 版：`./packaging/build_macos.sh`（需要命令行工具里的 `codesign` / `hdiutil`），细节见 [docs/MACOS.md](docs/MACOS.md)。
+
 ## 快速开始
 
 环境要求：Windows 10/11、macOS、Linux，Python 3.11+。不需要 ffmpeg，也不需要 Node.js。
