@@ -1,32 +1,19 @@
 """MusicDock 桌面版入口（安装包里双击的那个 exe）。
 
-双击后：如果服务已经在跑，就只把浏览器叫到前面；否则起服务并打开浏览器。
-打包成窗口程序（没有控制台），所以日志一律写到 ~/.musicdock/musicdock.log，
-启动异常用系统消息框报出来，而不是闪一下就没了。
+双击后由 CLI 决定：已经有一个实例在跑，就只把浏览器叫到前面；否则起服务，等
+/api/health 真的回 200 再打开浏览器（冷启动要几秒，抢跑会看到「未发送任何数据」
+的白页）。打包成窗口程序（没有控制台），所以日志一律写到 $MUSICDOCK_HOME
+（默认 ~/.musicdock）下的 musicdock.log，启动异常用系统消息框报出来，而不是闪一下
+就没了。
 """
 
 from __future__ import annotations
 
 import ctypes
-import os
 import sys
-import urllib.error
-import urllib.request
-import webbrowser
 from pathlib import Path
 
 APP_NAME = "MusicDock"
-HOST = "127.0.0.1"
-PORT = int(os.getenv("MUSICDOCK_PORT", "8765"))
-APP_URL = f"http://{HOST}:{PORT}"
-
-
-def _server_alive() -> bool:
-    try:
-        with urllib.request.urlopen(f"{APP_URL}/api/health", timeout=1.5) as response:
-            return response.status == 200
-    except (urllib.error.URLError, OSError, ValueError):
-        return False
 
 
 def _message_box(message: str, title: str = APP_NAME, error: bool = False) -> None:
@@ -40,26 +27,50 @@ def _message_box(message: str, title: str = APP_NAME, error: bool = False) -> No
         print(message, file=sys.stderr)
 
 
-def main() -> int:
-    if _server_alive():
-        # 已经是常驻服务：不重复起进程，直接把界面打开
-        webbrowser.open(APP_URL)
-        return 0
-
-    log_path = Path.home() / ".musicdock" / "musicdock.log"
-    log_path.parent.mkdir(parents=True, exist_ok=True)
+def _log_tail(path: Path, lines: int = 12) -> str:
+    """取日志最后几行，弹窗里直接能看出为什么起不来。"""
     try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    tail = [line for line in text.splitlines() if line.strip()][-lines:]
+    return "\n".join(tail)
+
+
+def main() -> int:
+    try:
+        from musicdock.config import HOME_DIR
+    except Exception as exc:  # 连配置都导入不了，只能兜底弹窗
+        _message_box(f"{APP_NAME} 启动失败：{type(exc).__name__}: {exc}", error=True)
+        return 1
+
+    log_path = Path(HOME_DIR) / "musicdock.log"
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
         from musicdock.cli import main as cli_main
 
-        # 交给 CLI：它会建目录、起 uvicorn、1.2 秒后自动打开浏览器
-        return cli_main(["serve", "--log-file", str(log_path)])
+        code = cli_main(
+            ["serve", "--log-file", str(log_path)],
+            on_ready_timeout=lambda url, message: _message_box(
+                f"{message}\n\n详细日志：{log_path}\n\n{_log_tail(log_path)}",
+                error=True,
+            ),
+        )
     except Exception as exc:  # 打包后没有控制台，异常必须弹窗
         _message_box(
             f"{APP_NAME} 启动失败：{type(exc).__name__}: {exc}\n\n"
-            f"详细日志：{log_path}",
+            f"详细日志：{log_path}\n\n{_log_tail(log_path)}",
             error=True,
         )
         return 1
+
+    if code not in (0, None):
+        _message_box(
+            f"{APP_NAME} 没能启动（退出码 {code}）。\n\n"
+            f"详细日志：{log_path}\n\n{_log_tail(log_path)}",
+            error=True,
+        )
+    return int(code or 0)
 
 
 if __name__ == "__main__":
