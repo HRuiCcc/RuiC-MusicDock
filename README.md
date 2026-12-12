@@ -79,8 +79,8 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 
 | 文件 | 说明 |
 | --- | --- |
-| `MusicDock-Setup-1.0.0.exe` | **安装版**：装到 `%LOCALAPPDATA%\Programs\MusicDock`，带开始菜单/桌面快捷方式与卸载项，可选开机自启；单用户安装，不需要管理员权限 |
-| `MusicDock-1.0.0-portable-win64.zip` | **绿色版**：解压后双击 `MusicDock.exe` 直接用，不写注册表 |
+| `MusicDock-Setup-1.0.1.exe` | **安装版**：装到 `%LOCALAPPDATA%\Programs\MusicDock`，带开始菜单/桌面快捷方式与卸载项，可选开机自启；单用户安装，不需要管理员权限 |
+| `MusicDock-1.0.1-portable-win64.zip` | **绿色版**：解压后双击 `MusicDock.exe` 直接用，不写注册表 |
 
 双击后会在本机起服务，**等界面真的能打开了才自动打开** <http://127.0.0.1:8765>（冷启动那几秒不会再看到「未发送任何数据」的白页）；程序已经在跑时再次双击，只会把界面叫到前面，不会重复起进程；8765 被别的程序占着时会自动换一个空闲端口。
 自己打包的方法见 [docs/WINDOWS.md](docs/WINDOWS.md#五自己打安装包)。

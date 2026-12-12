@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ruic-musicdock"
-version = "1.0.0"
+version = "1.0.1"
 description = "MusicDock - 本地优先的多音源音乐搜索与无损下载工作台"
 readme = "README.md"
 requires-python = ">=3.11"

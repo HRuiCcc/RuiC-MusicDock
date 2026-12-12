@@ -6,7 +6,7 @@
 
 #define AppName "MusicDock"
 #define AppNameCn "音乐坞"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define AppPublisher "HRuiCcc"
 #define AppUrl "https://github.com/HRuiCcc/RuiC-MusicDock"
 #define AppExe "MusicDock.exe"
