@@ -91,10 +91,12 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| macOS（Apple Silicon） | `MusicDock-1.0.0-macOS-arm64.dmg` | 打开后把 `MusicDock` 拖进 `Applications` |
+| macOS（Apple Silicon） | `MusicDock-1.0.0-macOS-arm64.dmg` | 打开后把 `MusicDock` 拖进 `Applications`（macOS 包仍挂在 v1.0.0，见下） |
 | macOS 绿色版 | `MusicDock-1.0.0-macOS-arm64.zip` | 解压后双击 `MusicDock.app` |
-| Windows | `MusicDock-Setup-1.0.0.exe` | 安装版，带开始菜单 / 桌面快捷方式 |
-| Windows 绿色版 | `MusicDock-1.0.0-portable-win64.zip` | 解压即用，不写注册表 |
+| Windows | `MusicDock-Setup-1.0.1.exe` | 安装版，带开始菜单 / 桌面快捷方式 |
+| Windows 绿色版 | `MusicDock-1.0.1-portable-win64.zip` | 解压即用，不写注册表 |
+
+> v1.0.1 只重新打了 Windows 包（修 #3 的启动时序问题）；macOS 的 .dmg/.app 要在 macOS 上跑 `packaging/build_macos.sh` 才能出，所以仍以下载 v1.0.0 里的为准。修复代码已经在 main 上，自己打就是最新的。
 
 macOS 版没有做 Apple 公证：首次打开会被 Gatekeeper 拦下，右键点 `MusicDock` → 打开即可；也可以在终端执行 `xattr -dr com.apple.quarantine /Applications/MusicDock.app`。
 
