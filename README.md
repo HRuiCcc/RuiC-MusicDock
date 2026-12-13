@@ -11,7 +11,7 @@
 
 ![音乐坞首页](docs/screenshots/home.png)
 
-音乐坞是一个跑在本机的 Web 应用：在浏览器里并发搜索九个公开音源，试听、批量下载，音频、封面和歌词一起落到自己的硬盘，曲库和设置存在本地 SQLite。没有账号体系，没有云端同步，也没有把请求转发到任何自建服务器；macOS、Windows、Linux 都能跑。
+音乐坞是一个本地优先的桌面音乐工作台。Windows 桌面版使用 **Python + FastAPI + WebView2**：后端在本机启动，界面嵌入独立桌面窗口，不会额外打开系统浏览器；数据、曲库和设置保存在本地 SQLite。没有账号体系、云端同步或自建服务器。底层 Web 界面也可以通过浏览器访问，便于开发和调试。
 
 ## 功能
 
@@ -73,34 +73,30 @@
 
 HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时，互联网档案馆、FMA 这些海外源会自动可用；连不上时只影响它自己，不拖累别的音源。
 
-## 下载安装（Windows）
+## Windows 桌面版
 
-不想碰命令行就直接下安装包（[最新版本](https://github.com/HRuiCcc/RuiC-MusicDock/releases/latest)）：
+推荐直接使用 WebView2 桌面版安装包（[最新版本](https://github.com/songllluv/RuiC-MusicDock/releases/latest)）。它会在独立窗口中显示界面，不再把浏览器作为主入口：
 
 | 文件 | 说明 |
 | --- | --- |
 | `MusicDock-Setup-1.0.1.exe` | **安装版**：装到 `%LOCALAPPDATA%\Programs\MusicDock`，带开始菜单/桌面快捷方式与卸载项，可选开机自启；单用户安装，不需要管理员权限 |
 | `MusicDock-1.0.1-portable-win64.zip` | **绿色版**：解压后双击 `MusicDock.exe` 直接用，不写注册表 |
 
-双击后会在本机起服务，**等界面真的能打开了才自动打开** <http://127.0.0.1:8765>（冷启动那几秒不会再看到「未发送任何数据」的白页）；程序已经在跑时再次双击，只会把界面叫到前面，不会重复起进程；8765 被别的程序占着时会自动换一个空闲端口。
+启动桌面版后，程序会先在本机启动 FastAPI 服务，等待健康检查通过后再创建 WebView2 窗口。关闭窗口时会停止由当前实例启动的服务；如果默认端口被占用，会自动尝试后续空闲端口。
 自己打包的方法见 [docs/WINDOWS.md](docs/WINDOWS.md#五自己打安装包)。
 
-## 下载安装包
+## 发行包
 
-不想装 Python？直接下打包好的桌面版（[最新 Release](https://github.com/HRuiCcc/RuiC-MusicDock/releases/latest)）：
+Windows 桌面发行包由 PyInstaller 打包，并使用 WebView2 Runtime 渲染界面。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| macOS（Apple Silicon） | `MusicDock-1.0.0-macOS-arm64.dmg` | 打开后把 `MusicDock` 拖进 `Applications`（macOS 包仍挂在 v1.0.0，见下） |
-| macOS 绿色版 | `MusicDock-1.0.0-macOS-arm64.zip` | 解压后双击 `MusicDock.app` |
-| Windows | `MusicDock-Setup-1.0.1.exe` | 安装版，带开始菜单 / 桌面快捷方式 |
-| Windows 绿色版 | `MusicDock-1.0.1-portable-win64.zip` | 解压即用，不写注册表 |
+| Windows 安装版 | `MusicDock-Setup-*.exe` | 安装到当前用户目录，提供开始菜单/桌面快捷方式 |
+| Windows 绿色版 | `MusicDock-*-portable-win64.zip` | 解压后运行，不需要安装 |
 
-> v1.0.1 只重新打了 Windows 包（修 #3 的启动时序问题）；macOS 的 .dmg/.app 要在 macOS 上跑 `packaging/build_macos.sh` 才能出，所以仍以下载 v1.0.0 里的为准。修复代码已经在 main 上，自己打就是最新的。
+桌面版依赖 Microsoft Edge WebView2 Runtime。Windows 10/11 通常已具备该运行时；若启动时提示缺失，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-macOS 版没有做 Apple 公证：首次打开会被 Gatekeeper 拦下，右键点 `MusicDock` → 打开即可；也可以在终端执行 `xattr -dr com.apple.quarantine /Applications/MusicDock.app`。
-
-自己打包 macOS 版：`./packaging/build_macos.sh`（需要命令行工具里的 `codesign` / `hdiutil`），细节见 [docs/MACOS.md](docs/MACOS.md)。
+自行构建 Windows 桌面版的说明见 [docs/WINDOWS.md](docs/WINDOWS.md)。
 
 ## 快速开始
 
@@ -124,7 +120,7 @@ scripts\setup.bat
 scripts\start.bat
 ```
 
-也可以直接双击仓库根目录的 `MusicDock.bat`：没装依赖会先装，装完就起服务并打开浏览器。
+也可以双击仓库根目录的 `MusicDock.bat` 启动浏览器调试入口；若要运行独立桌面窗口，请使用桌面版构建产物。
 Windows 上的适配细节、实测记录与排错，见 [docs/WINDOWS.md](docs/WINDOWS.md)。
 
 打开 <http://127.0.0.1:8765>。
@@ -155,7 +151,7 @@ pip install -e ".[dev]"
 musicdock serve
 ```
 
-`musicdock serve` 会自动打开浏览器；不想自动打开就加 `--no-open`。
+`musicdock serve` 启动本地 Web 服务，默认会打开浏览器；不想自动打开就加 `--no-open`。桌面窗口入口为 `packaging/musicdock_webview_app.py`。
 
 ### 登录自启
 
@@ -268,7 +264,7 @@ RuiC-MusicDock/
 │   ├── models.py         # Track / AudioTarget
 │   ├── quality.py        # 音质归一化
 │   └── sources/          # 十一个音源适配器 + 公开镜像
-├── web/                  # 无构建步骤的原生前端
+├── web/                  # 无构建步骤的 Web 前端（由 WebView2 展示）
 ├── tests/                # 42 个单元/API 测试
 ├── scripts/              # 安装、启动、launchd / Windows 计划任务
 ├── docs/screenshots/
