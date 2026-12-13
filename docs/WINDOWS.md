@@ -11,7 +11,7 @@
 
 | 方式 | 操作 |
 | --- | --- |
-| 双击（推荐） | 仓库根目录的 `MusicDock.bat`，先装依赖再起服务，然后自动打开浏览器 |
+| 桌面版 | 运行 `dist\\MusicDock\\MusicDock.exe`，或安装后从开始菜单启动；关闭窗口会隐藏到系统托盘 |
 | 命令行 | `scripts\start.bat`，或 `.venv\Scripts\python.exe -m musicdock serve` |
 | 首次安装 | `scripts\setup.bat`（或双击 `MusicDock.bat` 自动装） |
 
@@ -117,55 +117,40 @@ Windows 没有「删了也照样能读」这一说：文件被播放器或杀毒
 - 端口被占用时自动改用后面的空闲端口（日志里会写明改成了哪个）；想固定端口就用
   `MUSICDOCK_PORT`，想知道谁占着用 `Get-NetTCPConnection -LocalPort 8765 -State Listen`。
 
-## 五、自己打安装包
+## 五、构建 Windows 发行版
 
-仓库里有 `packaging/`，用 PyInstaller 打桌面程序 + Inno Setup 封安装包：
+### 只生成免安装目录版（推荐开发时使用）
+
+在仓库根目录双击：
+
+```text
+packaging\\build_dist.bat
+```
+
+脚本会检查虚拟环境；不存在时先运行 `scripts\\setup.bat`，随后安装/更新 PyInstaller 和项目依赖，并执行 `packaging/MusicDock-WebView.spec`。不会查找或调用 Inno Setup，也不会生成安装程序。
+
+产物：
+
+```text
+dist\\MusicDock\\MusicDock.exe
+```
+
+分发时需要把整个 `dist\\MusicDock` 目录一起压缩，不能只拿 exe。
+
+### 同时生成安装包
+
+需要先安装 Inno Setup 6，然后执行：
 
 ```powershell
-# 先装 Inno Setup 6（一次性）：winget install JRSoftware.InnoSetup
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [Console]::InputEncoding = $utf8
 [Console]::OutputEncoding = $utf8
 $OutputEncoding = $utf8
 $PSDefaultParameterValues['*:Encoding'] = 'utf8'
-& .\packaging\build_windows.ps1
+& .\\packaging\\build_windows.ps1
 ```
 
-产物：
-
-| 路径 | 说明 |
-| --- | --- |
-| `dist\MusicDock\MusicDock.exe` | 免安装目录版，整个 `dist\MusicDock` 拷走就能双击运行 |
-| `dist\installer\MusicDock-Setup-<版本>.exe` | 安装包，单用户安装（`PrivilegesRequired=lowest`，不弹 UAC） |
-
-打包相关文件：
-
-| 文件 | 作用 |
-| --- | --- |
-| `packaging/musicdock_app.py` | 桌面入口：已启动就只开浏览器，否则起服务；没有控制台，异常用系统消息框报 |
-| `packaging/MusicDock.spec` | PyInstaller 配置；`web/`、`assets/` 打进 `_internal`，`musicdock` 全量子模块显式收集（uvicorn 用字符串导入，静态分析看不到） |
-| `packaging/MusicDock.iss` | Inno Setup 脚本：装到 `%LOCALAPPDATA%\Programs\MusicDock`，开始菜单三项（启动/停止/卸载）、可选桌面图标与开机自启 |
-| `packaging/musicdock.ico` | 由 `assets/logo.svg` 渲染的多尺寸图标 |
-| `packaging/Languages/ChineseSimplified.isl` | Inno Setup 官方简体中文语言文件（内嵌一份，编译时不联网） |
-
-打包时踩到的两个坑：
-
-1. **uvicorn 用字符串导入**：`uvicorn.run("musicdock.api:app")` 静态分析看不见，
-   不写 `collect_submodules("musicdock")`，打出来能启动但一加载就报
-   `Could not import module "musicdock.api"`。
-2. **窗口程序没有 stdout**：`console=False` 时 `sys.stdout` 是 `None`，必须靠
-   `--log-file` 落日志、靠 `MessageBoxW` 报错，否则崩了就是双击一下什么都没发生。
-
-装完后的实测（本机）：
-
-| 项 | 结果 |
-| --- | --- |
-| 静默安装 | 退出码 0，98 个文件 / 38 MB 落到 `%LOCALAPPDATA%\Programs\MusicDock` |
-| 开始菜单 | `MusicDock 音乐坞.lnk`、`停止 MusicDock.lnk`、`卸载 MusicDock.lnk` 三项齐全 |
-| 注册表 | 卸载项 `MusicDock 音乐坞 1.0.0` 正常写入 HKCU |
-| 运行 | 双击后 `/api/health` 200、页面 200、搜索可用 |
-| 单实例 | 再点一次：第二个进程立刻退出，全局只有 1 个 `MusicDock.exe` |
-| 卸载 | 目录、开始菜单、注册表全部清干净 |
+额外产物为 `dist\\installer\\MusicDock-Setup-<版本>.exe`。安装器采用当前用户安装，不需要管理员权限。
 
 ## 六、WebView2 桌面版与系统托盘
 
