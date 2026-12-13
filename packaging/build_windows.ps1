@@ -1,4 +1,4 @@
-﻿$utf8 = New-Object System.Text.UTF8Encoding($false)
+$utf8 = New-Object System.Text.UTF8Encoding($false)
 [Console]::InputEncoding = $utf8
 [Console]::OutputEncoding = $utf8
 $OutputEncoding = $utf8
@@ -21,18 +21,114 @@ if (-not (Test-Path $Python)) {
   throw "没找到 .venv，先跑 scripts\setup.bat 装依赖"
 }
 
-function Find-Iscc {
-  $candidates = @(
-    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-    "C:\Program Files\Inno Setup 6\ISCC.exe",
-    (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
-  )
-  foreach ($candidate in $candidates) {
-    if (Test-Path $candidate) { return $candidate }
-  }
-  $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-  if ($cmd) { return $cmd.Source }
-  return $null
+function Find-InnoSetupCompiler {
+    $candidates = [System.Collections.Generic.List[string]]::new()
+
+    # 检查 HKLM 和 HKCU 下的 32/64 位卸载注册表视图。
+    $hives = @(
+        [Microsoft.Win32.RegistryHive]::LocalMachine,
+        [Microsoft.Win32.RegistryHive]::CurrentUser
+    )
+    $views = @(
+        [Microsoft.Win32.RegistryView]::Registry64,
+        [Microsoft.Win32.RegistryView]::Registry32
+    )
+
+    foreach ($hive in $hives) {
+        foreach ($view in $views) {
+            $baseKey = $null
+            $uninstallKey = $null
+
+            try {
+                $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+                $uninstallKey = $baseKey.OpenSubKey(
+                    "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+                )
+
+                if (-not $uninstallKey) {
+                    continue
+                }
+
+                foreach ($subName in $uninstallKey.GetSubKeyNames()) {
+                    if ($subName -notmatch "^Inno Setup 6") {
+                        continue
+                    }
+
+                    $item = $uninstallKey.OpenSubKey($subName)
+                    if (-not $item) {
+                        continue
+                    }
+
+                    try {
+                        $installLocation = $item.GetValue("InstallLocation")
+                        $uninstallString = $item.GetValue("UninstallString")
+                        $displayIcon = $item.GetValue("DisplayIcon")
+
+                        if ($installLocation) {
+                            $candidates.Add(
+                                (Join-Path $installLocation "ISCC.exe")
+                            )
+                        }
+
+                        # 从卸载程序或显示图标路径反推出安装目录。
+                        foreach ($value in @($uninstallString, $displayIcon)) {
+                            if (-not $value) {
+                                continue
+                            }
+
+                            $value = ([string]$value).Trim()
+
+                            if ($value -match '^"([^"]+\.exe)"') {
+                                $exePath = $Matches[1]
+                            }
+                            elseif ($value -match '^(.+?\.exe)(?:\s|,|$)') {
+                                $exePath = $Matches[1].Trim()
+                            }
+                            else {
+                                continue
+                            }
+
+                            $directory = Split-Path -Path $exePath -Parent
+                            if ($directory) {
+                                $candidates.Add(
+                                    (Join-Path $directory "ISCC.exe")
+                                )
+                            }
+                        }
+                    }
+                    finally {
+                        $item.Dispose()
+                    }
+                }
+            }
+            catch {
+                # 某个注册表视图不可访问时，继续检查其他视图。
+            }
+            finally {
+                if ($uninstallKey) {
+                    $uninstallKey.Dispose()
+                }
+                if ($baseKey) {
+                    $baseKey.Dispose()
+                }
+            }
+        }
+    }
+
+    # 最后检查 PATH。
+    $command = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+    if ($command) {
+        $candidates.Add($command.Source)
+    }
+
+    foreach ($path in ($candidates | Select-Object -Unique)) {
+        if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+            Write-Host "找到 Inno Setup 编译器：$path" -ForegroundColor Green
+            return $path
+        }
+    }
+
+    return $null
 }
 
 Write-Host "== 1/3 安装打包依赖 ==" -ForegroundColor Cyan
@@ -48,21 +144,21 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "== 2/3 打包桌面程序 ==" -ForegroundColor Cyan
-$DistDir = Join-Path $Root "dist\\MusicDock"
-if (Test-Path $DistDir) { Remove-Item $DistDir -Recurse -Force }
-& $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock-WebView.spec") --noconfirm --clean --distpath dist --workpath build
+$DistDir = Join-Path $Root "dist\MusicDock"
+if (Test-Path $DistDir) {
+  Remove-Item $DistDir -Recurse -Force
+}
+& $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock-WebView.spec") --noconfirm --clean --distpath (Join-Path $Root "dist") --workpath (Join-Path $Root "build")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 打包失败" }
 
 if ($env:MUSICDOCK_DIST_ONLY -eq "1") {
-  Write-Host "免安装目录版已生成：dist\\MusicDock" -ForegroundColor Green
+  Write-Host "免安装目录版已生成：$DistDir" -ForegroundColor Green
   exit 0
 }
 
-$iscc = Find-Iscc
+$iscc = Find-InnoSetupCompiler
 if (-not $iscc) {
-  Write-Warning "没找到 ISCC.exe（Inno Setup 6），跳过安装包，只产出 dist\MusicDock 免安装版。"
-  Write-Warning "安装 Inno Setup 后重跑本脚本即可生成 Setup.exe。"
-  exit 0
+  throw "没找到 Inno Setup 6 编译器 ISCC.exe。免安装版已生成，但安装包未生成。请安装 Inno Setup 6 后重跑脚本。"
 }
 
 Write-Host "== 3/3 准备 WebView2 并生成安装包 ==" -ForegroundColor Cyan
@@ -87,6 +183,10 @@ finally {
 }
 
 Write-Host ""
-Get-ChildItem (Join-Path $Root "dist\installer") | ForEach-Object {
+$InstallerDir = Join-Path $Root "dist\installer"
+if (-not (Test-Path $InstallerDir)) {
+  throw "安装包输出目录不存在：$InstallerDir"
+}
+Get-ChildItem $InstallerDir -File -Filter "*.exe" | ForEach-Object {
   Write-Host ("安装包：{0}（{1:N1} MB）" -f $_.FullName, ($_.Length / 1MB)) -ForegroundColor Green
 }
