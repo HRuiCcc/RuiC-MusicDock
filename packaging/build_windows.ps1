@@ -25,6 +25,12 @@ function Find-InnoSetupCompiler {
     $candidates = @()
 
     # Check the usual installation directories as well as registry and PATH.
+    foreach ($programFiles in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+        if (-not [string]::IsNullOrWhiteSpace($programFiles)) {
+            $candidates += (Join-Path $programFiles "Inno Setup 6\ISCC.exe")
+        }
+    }
+
     # Inno Setup 6 typically registers its installation location in the uninstall registry.
     # Check both 32-bit and 64-bit registry views for HKLM and HKCU.
     $hives = @(
@@ -43,14 +49,14 @@ function Find-InnoSetupCompiler {
 
             try {
                 $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
-                $uninstallKey = $baseKey.OpenSubKey("SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
+                $uninstallKey = $baseKey.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
 
                 if ($null -eq $uninstallKey) {
                     continue
                 }
 
                 foreach ($subName in $uninstallKey.GetSubKeyNames()) {
-                    if ($subName -notlike "Inno Setup 6*") {
+                    if (-not $subName.StartsWith('Inno Setup 6', [System.StringComparison]::OrdinalIgnoreCase)) {
                         continue
                     }
 
@@ -154,7 +160,20 @@ if ($env:MUSICDOCK_DIST_ONLY -eq "1") {
 
 $iscc = Find-InnoSetupCompiler
 if (-not $iscc) {
-    throw "没找到 Inno Setup 6 编译器 ISCC.exe。免安装版已生成，但安装包未生成。请安装 Inno Setup 6 后重跑脚本。"
+    $winget = Get-Command "winget.exe" -ErrorAction SilentlyContinue
+    if ($winget) {
+        Write-Host "Inno Setup 6 was not found. Installing it with Windows Package Manager..." -ForegroundColor Yellow
+        & $winget.Source install --id JRSoftware.InnoSetup --exact --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -eq 0) {
+            # Refresh PATH in this process in case winget added the compiler directory.
+            $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" + [Environment]::GetEnvironmentVariable("PATH", "User")
+            $iscc = Find-InnoSetupCompiler
+        }
+    }
+
+    if (-not $iscc) {
+        throw "Inno Setup 6 compiler ISCC.exe was not found. The portable build was created, but the installer was not. Install Inno Setup 6 (winget install --id JRSoftware.InnoSetup --exact), then rerun the script."
+    }
 }
 
 Write-Host "== 3/3 Prepare WebView2 and build installer ==" -ForegroundColor Cyan
