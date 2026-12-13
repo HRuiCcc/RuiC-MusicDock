@@ -167,9 +167,9 @@ $PSDefaultParameterValues['*:Encoding'] = 'utf8'
 | 单实例 | 再点一次：第二个进程立刻退出，全局只有 1 个 `MusicDock.exe` |
 | 卸载 | 目录、开始菜单、注册表全部清干净 |
 
-## 六、WebView2 桌面窗口原型（实验分支）
+## 六、WebView2 桌面版与系统托盘
 
-当前实验分支 `feature/webview2-prototype` 将桌面入口切换为 PyWebView：
+当前 Windows 桌面入口使用 PyWebView：
 Python 仍在后台启动 FastAPI，界面由独立的原生窗口承载，不再调用系统默认浏览器。
 Windows 渲染后端明确指定为 `edgechromium`，也就是 Microsoft Edge WebView2，
 不是 IE/MSHTML，也不是启动完整 Edge 浏览器。
@@ -192,6 +192,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 但不能把“安装了 Edge 浏览器”当成绝对保证；缺少运行时会弹窗提示。首次原型暂时
 使用 Evergreen Runtime，不把几十到上百 MB 的浏览器运行时复制进安装包。
 
-这只是窗口嵌入实验，尚未在目标 Windows 机器完成打包和交互回归。需要重点验证：
-窗口打开与关闭、SSE 实时更新、音频播放、下载进度、第二次启动时已有服务的复用。
+窗口关闭按钮不会结束进程，而是隐藏到 Windows 通知区域。托盘菜单提供「打开音乐坞」和「退出音乐坞」：前者恢复窗口，后者调用窗口正常销毁流程并设置 Uvicorn 的 `should_exit`，等待服务线程退出。这里不再使用 `taskkill /F`；安装包也不再创建粗暴的「停止」快捷方式。
+
+### 生成 dist 目录
+
+仓库根目录下双击 `packaging\\build_dist.bat`，只构建免安装目录版，不需要安装 Inno Setup。脚本会安装/更新打包依赖并运行 PyInstaller，产物为 `dist\\MusicDock\\MusicDock.exe`。若要同时生成安装包，继续使用 `packaging\\build_windows.ps1`。
 
