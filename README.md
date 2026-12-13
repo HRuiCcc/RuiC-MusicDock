@@ -79,8 +79,8 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 
 | 文件 | 说明 |
 | --- | --- |
-| `MusicDock-Setup-1.0.1.exe` | **安装版**：装到 `%LOCALAPPDATA%\Programs\MusicDock`，带开始菜单/桌面快捷方式与卸载项，可选开机自启；单用户安装，不需要管理员权限 |
-| `MusicDock-1.0.1-portable-win64.zip` | **绿色版**：解压后双击 `MusicDock.exe` 直接用，不写注册表 |
+| `MusicDock-Setup-<version>.exe` | **安装版**：装到 `%LOCALAPPDATA%\Programs\MusicDock`，带开始菜单/桌面快捷方式与卸载项，可选开机自启；单用户安装，不需要管理员权限 |
+| `MusicDock-<version>-portable-win64.zip` | **绿色版**：解压后双击 `MusicDock.exe` 直接用，不写注册表 |
 
 启动桌面版后，程序会先在本机启动 FastAPI 服务，等待健康检查通过后再创建 WebView2 窗口。点击窗口关闭按钮会隐藏到 Windows 通知区域（系统托盘），后台服务继续运行；通过托盘菜单的「退出音乐坞」才会正常关闭窗口并停止本实例启动的服务。如果默认端口被占用，会自动尝试后续空闲端口。
 
