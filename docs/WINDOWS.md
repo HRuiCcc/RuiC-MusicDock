@@ -119,7 +119,7 @@ dist\\MusicDock\\MusicDock.exe
 
 ### 同时生成安装包
 
-需要先安装 Inno Setup 6，然后执行：
+需要先安装 Inno Setup 6，并确保构建时可以访问微软下载地址，然后执行：
 
 ```powershell
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -130,7 +130,7 @@ $PSDefaultParameterValues['*:Encoding'] = 'utf8'
 & .\\packaging\\build_windows.ps1
 ```
 
-额外产物为 `dist\\installer\\MusicDock-Setup-<版本>.exe`。安装器采用当前用户安装，不需要管理员权限。
+额外产物为 `dist\\installer\\MusicDock-Setup-<版本>.exe`。安装器采用当前用户安装，不需要管理员权限。构建时会从微软下载官方 Evergreen WebView2 Bootstrapper 并嵌入安装包；安装时先检查 WebView2 Runtime，已安装则跳过，未安装则静默运行 Bootstrapper 安装，随后继续安装 MusicDock。目标机器在缺少 Runtime 时需要联网下载运行时。
 
 ## 六、WebView2 桌面版与系统托盘
 
@@ -152,10 +152,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 产物仍为 `dist\MusicDock\MusicDock.exe` 和可选安装包。此实验版本使用单独的
 `packaging/MusicDock-WebView.spec`，不影响 macOS/Linux 共用的原始 PyInstaller spec。
 
-**运行前提：** 目标 Windows 必须有 Microsoft Edge WebView2 Runtime，以及 pywebview
-所需的 .NET / pythonnet 运行环境。Windows 11 通常已经具备 WebView2 Runtime，
-但不能把“安装了 Edge 浏览器”当成绝对保证；缺少运行时会弹窗提示。首次原型暂时
-使用 Evergreen Runtime，不把几十到上百 MB 的浏览器运行时复制进安装包。
+**运行前提：** 桌面版需要 Microsoft Edge WebView2 Runtime，以及 pywebview
+所需的 .NET / pythonnet 运行环境。免安装目录版不会自动安装 Runtime，缺少时需要用户自行安装。
+通过 Inno Setup 生成的安装版会自动检测 Runtime：已安装则跳过；缺少时调用随安装包附带的
+微软官方 Evergreen Bootstrapper 静默安装。Bootstrapper 会在目标机器联网时下载实际 Runtime，
+因此安装包不会包含几十到上百 MB 的完整浏览器运行时。
 
 窗口关闭按钮不会结束进程，而是隐藏到 Windows 通知区域。托盘菜单提供「打开音乐坞」和「退出音乐坞」：前者恢复窗口，后者调用窗口正常销毁流程并设置 Uvicorn 的 `should_exit`，等待服务线程退出。这里不再使用 `taskkill /F`；安装包也不再创建粗暴的「停止」快捷方式。
 
