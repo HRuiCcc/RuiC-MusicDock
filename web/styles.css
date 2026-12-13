@@ -111,8 +111,6 @@ svg {
   height: var(--topbar); padding: 0 clamp(18px, 3.4vw, 46px);
   background: rgba(7, 9, 8, 0.58);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
 }
 
 .brand {
@@ -242,8 +240,6 @@ h1 {
   border-radius: var(--radius);
   background: rgba(12, 16, 13, 0.4);
   padding: 18px 20px 12px;
-  backdrop-filter: blur(20px) saturate(1.05);
-  -webkit-backdrop-filter: blur(20px) saturate(1.05);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   animation: fade-rise 900ms 180ms var(--ease) both;
 }
@@ -281,8 +277,6 @@ h1 {
   border: 1px solid rgba(255, 255, 255, 0.105);
   background: linear-gradient(180deg, rgba(28, 33, 29, 0.58), rgba(13, 17, 14, 0.66));
   border-radius: var(--radius);
-  backdrop-filter: blur(26px) saturate(1.15);
-  -webkit-backdrop-filter: blur(26px) saturate(1.15);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.07) inset,
     0 24px 70px rgba(0, 0, 0, 0.36);
@@ -433,8 +427,6 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: rgba(8, 11, 9, 0.5);
-  backdrop-filter: blur(18px) saturate(1.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   overflow: hidden;
   animation: fade-rise 600ms 120ms var(--ease) both;
@@ -617,8 +609,6 @@ input[type="checkbox"]:checked::after {
   height: 42px; padding: 0 13px;
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 .compact-search svg { width: 15px; height: 15px; color: var(--muted); }
 .compact-search input { width: 150px; background: none; border: 0; outline: none; font-size: 13px; }
@@ -631,8 +621,6 @@ input[type="checkbox"]:checked::after {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: rgba(8, 11, 9, 0.48);
-  backdrop-filter: blur(18px) saturate(1.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.26), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   overflow: hidden;
 }
@@ -671,8 +659,6 @@ input[type="checkbox"]:checked::after {
 .settings-card, .settings-aside {
   border: 1px solid var(--line); border-radius: var(--radius);
   background: rgba(12, 16, 13, 0.46);
-  backdrop-filter: blur(22px) saturate(1.05);
-  -webkit-backdrop-filter: blur(22px) saturate(1.05);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 70px rgba(0, 0, 0, 0.24);
   padding: 28px;
 }
@@ -773,8 +759,8 @@ input[type="checkbox"].switch:checked::after {
   background: rgba(14, 18, 15, 0.78);
   border: 1px solid var(--line-strong); border-radius: var(--radius);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(24px) saturate(1.1);
-  -webkit-backdrop-filter: blur(24px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
   animation: rise 240ms var(--ease) both;
 }
 .selection-bar > span { font-size: 12.5px; color: var(--text-2); }
@@ -788,8 +774,6 @@ body.player-open .selection-bar { bottom: 108px; }
 .overlay {
   position: fixed; inset: 0; z-index: 50;
   background: rgba(3, 5, 4, 0.58);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
   animation: fade 220ms var(--ease) both;
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -800,8 +784,6 @@ body.player-open .selection-bar { bottom: 108px; }
   display: flex; flex-direction: column;
   background: rgba(9, 12, 10, 0.8);
   border-left: 1px solid var(--line-strong);
-  backdrop-filter: blur(30px) saturate(1.12);
-  -webkit-backdrop-filter: blur(30px) saturate(1.12);
   box-shadow: -30px 0 80px rgba(0, 0, 0, 0.4);
   transform: translateX(102%);
   transition: transform 420ms var(--ease);
@@ -846,8 +828,6 @@ body.player-open .selection-bar { bottom: 108px; }
   position: fixed; inset: 0; z-index: 60;
   display: flex; align-items: center; justify-content: center;
   padding: 24px; background: rgba(3, 5, 4, 0.62);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   animation: fade 180ms var(--ease) both;
 }
 .modal {
@@ -855,8 +835,6 @@ body.player-open .selection-bar { bottom: 108px; }
   display: flex; flex-direction: column;
   background: rgba(12, 16, 13, 0.9);
   border: 1px solid var(--line-strong); border-radius: var(--radius);
-  backdrop-filter: blur(30px) saturate(1.1);
-  -webkit-backdrop-filter: blur(30px) saturate(1.1);
   box-shadow: var(--shadow);
   animation: modal-in 260ms var(--ease) both;
 }
@@ -907,8 +885,8 @@ body.player-open .selection-bar { bottom: 108px; }
   padding: 11px 13px;
   background: rgba(13, 17, 14, 0.78);
   border: 1px solid var(--line-strong); border-radius: var(--radius);
-  backdrop-filter: blur(28px) saturate(1.12);
-  -webkit-backdrop-filter: blur(28px) saturate(1.12);
+  backdrop-filter: blur(14px) saturate(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
   box-shadow: var(--shadow), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
   animation: rise 260ms var(--ease) both;
 }
@@ -973,8 +951,8 @@ input[type="range"]::-moz-range-thumb {
   padding: 9px 18px;
   background: rgba(13, 17, 14, 0.84);
   border: 1px solid var(--line-strong); border-radius: 999px;
-  backdrop-filter: blur(20px) saturate(1.1);
-  -webkit-backdrop-filter: blur(20px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
   box-shadow: var(--shadow);
   cursor: grab;
   user-select: none; -webkit-user-select: none;
@@ -1011,8 +989,8 @@ body.drawer-open .toasts { right: 486px; }
   border: 1px solid var(--line-strong);
   border-left: 2px solid var(--accent);
   border-radius: var(--radius-sm);
-  backdrop-filter: blur(22px) saturate(1.1);
-  -webkit-backdrop-filter: blur(22px) saturate(1.1);
+  backdrop-filter: blur(12px) saturate(1.05);
+  -webkit-backdrop-filter: blur(12px) saturate(1.05);
   box-shadow: var(--shadow-soft);
   font-size: 12.5px; color: var(--text-2);
   pointer-events: auto;
@@ -1130,3 +1108,7 @@ body.drawer-open .toasts { right: 486px; }
     background: var(--panel-2);
   }
 }
+
+/* Keep the lyrics pill's deliberately rounded silhouette. */
+.lyrics-float.floating-panel { border-radius: 999px; }
+.drawer.panel { border-radius: 0; }
