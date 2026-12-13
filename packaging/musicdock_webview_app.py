@@ -80,8 +80,9 @@ def main() -> int:
             import webview
         except Exception as exc:
             raise RuntimeError(
-                "无法加载 pywebview。请确认已安装 Microsoft Edge WebView2 Runtime，"
-                f"然后重新安装程序。\n\n{type(exc).__name__}: {exc}"
+                "无法导入 pywebview Python 模块。请检查程序打包是否完整，"
+                "以及 pywebview 依赖是否正确安装。\n\n"
+                f"{type(exc).__name__}: {exc}"
             ) from exc
         window = webview.create_window(
             APP_TITLE, url, width=1280, height=820, min_size=(900, 620),
@@ -105,7 +106,7 @@ def main() -> int:
     except Exception as exc:
         _message_box(
             f"桌面窗口启动失败：{type(exc).__name__}: {exc}\n\n"
-            "如果提示缺少 WebView2，请安装 Microsoft Edge WebView2 Runtime。"
+            "请根据上面的具体错误信息检查启动环境或程序文件。"
         )
         return 1
     finally:
