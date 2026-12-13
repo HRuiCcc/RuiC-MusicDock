@@ -12,6 +12,8 @@
 #define AppExe "MusicDock.exe"
 
 [Setup]
+CloseApplications=yes
+RestartApplications=no
 AppId={{9C4E2F71-3B58-4A0D-8E27-6F1B5D9A4C63}
 AppName={#AppName} {#AppNameCn}
 AppVersion={#AppVersion}
