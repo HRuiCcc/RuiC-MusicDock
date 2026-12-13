@@ -140,9 +140,15 @@ pip install -e ".[dev]"
 musicdock serve
 ```
 
-Windows（PowerShell）：
+Windows（PowerShell）：先执行以下 UTF-8 初始化，再运行后续命令；也可以直接使用上面的一键脚本。
 
 ```powershell
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = $utf8
+[Console]::OutputEncoding = $utf8
+$OutputEncoding = $utf8
+$PSDefaultParameterValues['*:Encoding'] = 'utf8'
+
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
