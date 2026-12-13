@@ -51,15 +51,15 @@ Write-Host "== 2/3 打包桌面程序 ==" -ForegroundColor Cyan
 & $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock-WebView.spec") --noconfirm --clean --distpath dist --workpath build
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 打包失败" }
 
+if ($env:MUSICDOCK_DIST_ONLY -eq "1") {
+  Write-Host "免安装目录版已生成：dist\\MusicDock" -ForegroundColor Green
+  exit 0
+}
+
 $iscc = Find-Iscc
 if (-not $iscc) {
   Write-Warning "没找到 ISCC.exe（Inno Setup 6），跳过安装包，只产出 dist\MusicDock 免安装版。"
   Write-Warning "安装 Inno Setup 后重跑本脚本即可生成 Setup.exe。"
-  exit 0
-}
-
-if ($env:MUSICDOCK_DIST_ONLY -eq "1") {
-  Write-Host "免安装目录版已生成：dist\\MusicDock" -ForegroundColor Green
   exit 0
 }
 
