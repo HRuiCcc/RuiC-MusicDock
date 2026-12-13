@@ -1105,3 +1105,28 @@ body.drawer-open .toasts { right: 486px; }
   }
   .blank-art span { transform: none; opacity: 0.8; }
 }
+
+
+/* ---------- 面板层级：实色内容面板 + 少量模糊浮层 ---------- */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+
+.floating-panel {
+  background: rgba(18, 22, 19, 0.78);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .floating-panel {
+    background: var(--panel-2);
+  }
+}
