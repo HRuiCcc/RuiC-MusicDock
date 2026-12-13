@@ -145,6 +145,13 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw "Failed to install PyInstaller" }
 }
 
+$Version = (& $Python -c "from musicdock._version import __version__; print(__version__)").Trim()
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Could not read the project version from musicdock\\_version.py"
+}
+$env:MUSICDOCK_VERSION = $Version
+Write-Host "Building MusicDock version $Version" -ForegroundColor Green
+
 Write-Host "== 2/3 Package desktop application ==" -ForegroundColor Cyan
 $DistDir = Join-Path $Root "dist\MusicDock"
 if (Test-Path $DistDir) {
