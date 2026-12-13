@@ -70,7 +70,7 @@
             <h1 id="searchTitle">把想听的，<br>留在本地。</h1>
             <p>多音源同时搜索，无损优先，无需登录。下完自动写标签、配歌词、归档。</p>
           </div>
-          <aside class="source-board" aria-label="音源状态">
+          <aside class="source-board panel" aria-label="音源状态">
             <div class="board-head">
               <span>音源状态</span>
               <span class="mono" id="sourceSummary">待命</span>
@@ -79,7 +79,7 @@
           </aside>
         </div>
 
-        <form class="search-panel" id="searchForm" role="search">
+        <form class="search-panel panel" id="searchForm" role="search">
           <div class="search-field">
             <svg class="search-ico" aria-hidden="true"><use href="#i-search"/></svg>
             <input id="searchInput" name="q" type="search" placeholder="搜歌名、歌手、专辑…" autocomplete="off" spellcheck="false" aria-label="搜索关键词">
@@ -107,7 +107,7 @@
 
         <div class="search-meta" id="searchMeta" aria-live="polite"></div>
 
-        <div class="results is-empty" id="results">
+        <div class="results is-empty panel" id="results">
           <div class="blank-state" id="blankState">
             <div class="blank-art" aria-hidden="true">
               <span style="--h:34%"></span><span style="--h:62%"></span><span style="--h:48%"></span><span style="--h:86%"></span><span style="--h:54%"></span><span style="--h:72%"></span><span style="--h:38%"></span><span style="--h:64%"></span><span style="--h:46%"></span><span style="--h:78%"></span><span style="--h:52%"></span><span style="--h:68%"></span>
@@ -131,7 +131,7 @@
             <p id="libraryStats" class="page-sub">还没有下载记录。</p>
           </div>
           <div class="page-actions">
-            <div class="compact-search">
+            <div class="compact-search panel">
               <svg><use href="#i-search"/></svg>
               <input id="libraryFilter" type="search" placeholder="筛选曲库" aria-label="筛选曲库">
             </div>
@@ -140,7 +140,7 @@
             </button>
           </div>
         </header>
-        <div class="library-list" id="libraryList"></div>
+        <div class="library-list panel" id="libraryList"></div>
       </section>
 
       <section class="view" id="view-settings" aria-labelledby="settingsTitle" hidden>
@@ -151,7 +151,7 @@
           </div>
         </header>
         <div class="settings-grid">
-          <form class="settings-card" id="settingsForm">
+          <form class="settings-card panel" id="settingsForm">
             <h2>下载</h2>
             <label class="field">
               <span>保存目录</span>
@@ -192,7 +192,7 @@
             </div>
           </form>
 
-          <aside class="settings-aside">
+          <aside class="settings-aside panel">
             <h2>音源与边界</h2>
             <p>只访问各平台公开可访问的接口，不登录、不携带账号 Cookie、不破解 DRM、不绕过付费墙。没有公开音源的曲目会明确失败。</p>
             <ul class="source-notes" id="sourceNotes"></ul>
@@ -208,7 +208,7 @@
     </footer>
   </div>
 
-  <div class="selection-bar" id="selectionBar" hidden>
+  <div class="selection-bar floating-panel" id="selectionBar" hidden>
     <span><strong id="selectionCount">0</strong> 首已选</span>
     <div class="selection-actions">
       <button class="text-btn" id="clearSelection" type="button">清除</button>
@@ -220,7 +220,7 @@
 
   <div class="overlay" id="overlay" hidden></div>
 
-  <aside class="drawer" id="queueDrawer" aria-label="下载队列" aria-hidden="true">
+  <aside class="drawer panel" id="queueDrawer" aria-label="下载队列" aria-hidden="true">
     <header class="drawer-head">
       <div>
         <h2>下载队列</h2>
@@ -244,7 +244,7 @@
   </aside>
 
   <div class="modal-layer" id="modalLayer" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <header class="modal-head">
         <h2 id="modalTitle">标题</h2>
         <button class="icon-btn" id="modalClose" type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
@@ -254,12 +254,12 @@
     </div>
   </div>
 
-  <div class="lyrics-float" id="lyricsFloat" hidden title="按住可拖动">
+  <div class="lyrics-float floating-panel" id="lyricsFloat" hidden title="按住可拖动">
     <span class="lyrics-grip" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="lyrics-text" id="lyricsText">歌词</span>
   </div>
 
-  <div class="player" id="player" hidden>
+  <div class="player floating-panel" id="player" hidden>
     <img class="player-cover" id="playerCover" alt="">
     <div class="player-meta">
       <strong>
