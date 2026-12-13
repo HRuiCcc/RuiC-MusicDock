@@ -32,7 +32,10 @@ def _start_server():
         url = _base_url(HOST, port)
     import uvicorn
     server = uvicorn.Server(uvicorn.Config(
-        "musicdock.api:app", host=HOST, port=port, log_level="warning"
+        "musicdock.api:app", host=HOST, port=port, log_level="warning",
+        # PyInstaller frozen builds may fail to resolve Uvicorn's default
+        # formatter configuration. The desktop app does not need that setup.
+        log_config=None,
     ))
     thread = threading.Thread(target=server.run, name="MusicDock-API", daemon=True)
     thread.start()
