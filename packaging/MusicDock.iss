@@ -52,7 +52,6 @@ Source: "..\dist\{#AppName}\*"; DestDir: "{app}"; Flags: recursesubdirs createal
 
 [Icons]
 Name: "{group}\{#AppName} {#AppNameCn}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"
-Name: "{group}\停止 {#AppName}"; Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#AppExe} /F"; IconFilename: "{app}\{#AppExe}"
 Name: "{group}\卸载 {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName} {#AppNameCn}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; Tasks: desktopicon
 
@@ -61,9 +60,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "立即启动 {#AppName}"; Flags: nowait postinstall skipifsilent
-
-[UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#AppExe} /F"; Flags: runhidden; RunOnceId: "StopApp"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
