@@ -58,6 +58,11 @@ if (-not $iscc) {
   exit 0
 }
 
+if ($env:MUSICDOCK_DIST_ONLY -eq "1") {
+  Write-Host "免安装目录版已生成：dist\\MusicDock" -ForegroundColor Green
+  exit 0
+}
+
 Write-Host "== 3/3 生成安装包 ==" -ForegroundColor Cyan
 & $iscc (Join-Path $PSScriptRoot "MusicDock.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
