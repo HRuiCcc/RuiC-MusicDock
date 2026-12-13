@@ -18,13 +18,14 @@ Set-Location $Root
 
 $Python = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Python)) {
-  throw "没找到 .venv，先跑 scripts\setup.bat 装依赖"
+    throw "没找到 .venv，先跑 scripts\setup.bat 装依赖"
 }
 
 function Find-InnoSetupCompiler {
-    $candidates = [System.Collections.Generic.List[string]]::new()
+    $candidates = @()
 
-    # 检查 HKLM 和 HKCU 下的 32/64 位卸载注册表视图。
+    # Inno Setup 6 通常会在卸载注册表中登记安装位置。
+    # 同时检查 HKLM/HKCU 的 32 位和 64 位注册表视图。
     $hives = @(
         [Microsoft.Win32.RegistryHive]::LocalMachine,
         [Microsoft.Win32.RegistryHive]::CurrentUser
@@ -41,58 +42,56 @@ function Find-InnoSetupCompiler {
 
             try {
                 $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
-                $uninstallKey = $baseKey.OpenSubKey(
-                    "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
-                )
+                $uninstallKey = $baseKey.OpenSubKey("SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
 
-                if (-not $uninstallKey) {
+                if ($null -eq $uninstallKey) {
                     continue
                 }
 
                 foreach ($subName in $uninstallKey.GetSubKeyNames()) {
-                    if ($subName -notmatch "^Inno Setup 6") {
+                    if ($subName -notlike "Inno Setup 6*") {
                         continue
                     }
 
                     $item = $uninstallKey.OpenSubKey($subName)
-                    if (-not $item) {
+                    if ($null -eq $item) {
                         continue
                     }
 
                     try {
-                        $installLocation = $item.GetValue("InstallLocation")
-                        $uninstallString = $item.GetValue("UninstallString")
-                        $displayIcon = $item.GetValue("DisplayIcon")
+                        $installLocation = [string]$item.GetValue("InstallLocation")
+                        $uninstallString = [string]$item.GetValue("UninstallString")
+                        $displayIcon = [string]$item.GetValue("DisplayIcon")
 
-                        if ($installLocation) {
-                            $candidates.Add(
-                                (Join-Path $installLocation "ISCC.exe")
-                            )
+                        if (-not [string]::IsNullOrWhiteSpace($installLocation)) {
+                            $candidates += (Join-Path $installLocation "ISCC.exe")
                         }
 
-                        # 从卸载程序或显示图标路径反推出安装目录。
+                        # 从带引号的卸载程序/图标路径中提取目录。
                         foreach ($value in @($uninstallString, $displayIcon)) {
-                            if (-not $value) {
+                            if ([string]::IsNullOrWhiteSpace($value)) {
                                 continue
                             }
 
-                            $value = ([string]$value).Trim()
+                            $value = $value.Trim()
+                            $quote = [string][char]34
+                            $exePath = $null
 
-                            if ($value -match '^"([^"]+\.exe)"') {
-                                $exePath = $Matches[1]
-                            }
-                            elseif ($value -match '^(.+?\.exe)(?:\s|,|$)') {
-                                $exePath = $Matches[1].Trim()
+                            if ($value.StartsWith($quote)) {
+                                $endQuote = $value.IndexOf($quote, 1)
+                                if ($endQuote -gt 1) {
+                                    $exePath = $value.Substring(1, $endQuote - 1)
+                                }
                             }
                             else {
-                                continue
+                                $exePath = ($value -split "\s+")[0]
                             }
 
-                            $directory = Split-Path -Path $exePath -Parent
-                            if ($directory) {
-                                $candidates.Add(
-                                    (Join-Path $directory "ISCC.exe")
-                                )
+                            if ($exePath -and $exePath -match "(?i)\.exe$") {
+                                $directory = Split-Path -Path $exePath -Parent
+                                if ($directory) {
+                                    $candidates += (Join-Path $directory "ISCC.exe")
+                                }
                             }
                         }
                     }
@@ -105,20 +104,16 @@ function Find-InnoSetupCompiler {
                 # 某个注册表视图不可访问时，继续检查其他视图。
             }
             finally {
-                if ($uninstallKey) {
-                    $uninstallKey.Dispose()
-                }
-                if ($baseKey) {
-                    $baseKey.Dispose()
-                }
+                if ($uninstallKey) { $uninstallKey.Dispose() }
+                if ($baseKey) { $baseKey.Dispose() }
             }
         }
     }
 
-    # 最后检查 PATH。
+    # 兼容用户手动将 ISCC.exe 加入 PATH 的情况。
     $command = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
     if ($command) {
-        $candidates.Add($command.Source)
+        $candidates += $command.Source
     }
 
     foreach ($path in ($candidates | Select-Object -Unique)) {
@@ -134,31 +129,31 @@ function Find-InnoSetupCompiler {
 Write-Host "== 1/3 安装打包依赖 ==" -ForegroundColor Cyan
 & $Python -m pip install --quiet -e .
 if ($LASTEXITCODE -ne 0) {
-  & $Python -m pip install --quiet -e . --index-url https://pypi.tuna.tsinghua.edu.cn/simple
-  if ($LASTEXITCODE -ne 0) { throw "项目依赖安装失败" }
+    & $Python -m pip install --quiet -e . --index-url https://pypi.tuna.tsinghua.edu.cn/simple
+    if ($LASTEXITCODE -ne 0) { throw "项目依赖安装失败" }
 }
 & $Python -m pip install --quiet --upgrade pyinstaller
 if ($LASTEXITCODE -ne 0) {
-  & $Python -m pip install --quiet --upgrade pyinstaller --index-url https://pypi.tuna.tsinghua.edu.cn/simple
-  if ($LASTEXITCODE -ne 0) { throw "PyInstaller 安装失败" }
+    & $Python -m pip install --quiet --upgrade pyinstaller --index-url https://pypi.tuna.tsinghua.edu.cn/simple
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller 安装失败" }
 }
 
 Write-Host "== 2/3 打包桌面程序 ==" -ForegroundColor Cyan
 $DistDir = Join-Path $Root "dist\MusicDock"
 if (Test-Path $DistDir) {
-  Remove-Item $DistDir -Recurse -Force
+    Remove-Item $DistDir -Recurse -Force
 }
 & $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock-WebView.spec") --noconfirm --clean --distpath (Join-Path $Root "dist") --workpath (Join-Path $Root "build")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 打包失败" }
 
 if ($env:MUSICDOCK_DIST_ONLY -eq "1") {
-  Write-Host "免安装目录版已生成：$DistDir" -ForegroundColor Green
-  exit 0
+    Write-Host "免安装目录版已生成：$DistDir" -ForegroundColor Green
+    exit 0
 }
 
 $iscc = Find-InnoSetupCompiler
 if (-not $iscc) {
-  throw "没找到 Inno Setup 6 编译器 ISCC.exe。免安装版已生成，但安装包未生成。请安装 Inno Setup 6 后重跑脚本。"
+    throw "没找到 Inno Setup 6 编译器 ISCC.exe。免安装版已生成，但安装包未生成。请安装 Inno Setup 6 后重跑脚本。"
 }
 
 Write-Host "== 3/3 准备 WebView2 并生成安装包 ==" -ForegroundColor Cyan
@@ -166,27 +161,27 @@ Write-Host "== 3/3 准备 WebView2 并生成安装包 ==" -ForegroundColor Cyan
 # Inno Setup 会调用该引导程序静默下载并安装；Runtime 本身不被打进安装包。
 $WebView2Bootstrapper = Join-Path $PSScriptRoot "WebView2Setup.exe"
 try {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  Write-Host "正在从 Microsoft 下载 WebView2 Evergreen Bootstrapper..."
-  Invoke-WebRequest -UseBasicParsing -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124701" -OutFile $WebView2Bootstrapper
-  if (-not (Test-Path $WebView2Bootstrapper) -or (Get-Item $WebView2Bootstrapper).Length -lt 100KB) {
-    throw "WebView2 Bootstrapper 下载结果无效"
-  }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Write-Host "正在从 Microsoft 下载 WebView2 Evergreen Bootstrapper..."
+    Invoke-WebRequest -UseBasicParsing -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124701" -OutFile $WebView2Bootstrapper
+    if (-not (Test-Path $WebView2Bootstrapper) -or (Get-Item $WebView2Bootstrapper).Length -lt 100KB) {
+        throw "WebView2 Bootstrapper 下载结果无效"
+    }
 
-  & $iscc (Join-Path $PSScriptRoot "MusicDock.iss")
-  if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+    & $iscc (Join-Path $PSScriptRoot "MusicDock.iss")
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
 }
 finally {
-  if (Test-Path $WebView2Bootstrapper) {
-    Remove-Item $WebView2Bootstrapper -Force
-  }
+    if (Test-Path $WebView2Bootstrapper) {
+        Remove-Item $WebView2Bootstrapper -Force
+    }
 }
 
 Write-Host ""
 $InstallerDir = Join-Path $Root "dist\installer"
 if (-not (Test-Path $InstallerDir)) {
-  throw "安装包输出目录不存在：$InstallerDir"
+    throw "安装包输出目录不存在：$InstallerDir"
 }
 Get-ChildItem $InstallerDir -File -Filter "*.exe" | ForEach-Object {
-  Write-Host ("安装包：{0}（{1:N1} MB）" -f $_.FullName, ($_.Length / 1MB)) -ForegroundColor Green
+    Write-Host ("安装包：{0}（{1:N1} MB）" -f $_.FullName, ($_.Length / 1MB)) -ForegroundColor Green
 }
