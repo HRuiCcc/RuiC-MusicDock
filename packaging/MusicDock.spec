@@ -11,6 +11,10 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = Path(SPECPATH).resolve()  # packaging 目录
+sys.path.insert(0, str(ROOT.parent))
+from musicdock._version import __version__
+
+VERSION_NUMERIC = __version__.split("-", 1)[0]
 
 # uvicorn 用 "musicdock.api:app" 这种字符串导入，静态分析看不到，
 # 必须把整个包的所有子模块显式收进来，否则打包后起不来。
@@ -82,8 +86,8 @@ if sys.platform == "darwin":
             "CFBundleName": "MusicDock",
             "CFBundleDisplayName": "音乐坞",
             "CFBundleIdentifier": "com.ruic.musicdock",
-            "CFBundleShortVersionString": "1.0.1",
-            "CFBundleVersion": "1.0.1",
+            "CFBundleShortVersionString": VERSION_NUMERIC,
+            "CFBundleVersion": VERSION_NUMERIC,
             "CFBundlePackageType": "APPL",
             "LSMinimumSystemVersion": "11.0",
             "LSApplicationCategoryType": "public.app-category.music",
