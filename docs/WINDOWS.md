@@ -5,6 +5,8 @@
 
 ## 一、怎么启动
 
+所有 `.ps1` 脚本均以 UTF-8 BOM 保存，并在执行时显式设置控制台输入/输出、管道输出及 PowerShell 文件命令的默认编码为 UTF-8。仓库内的 `.bat` 启动器也会在调用 PowerShell 前完成相同初始化，避免中文路径、提示和重定向内容乱码。日常使用优先双击 `.bat`，不必手动拼 PowerShell 命令。
+
 三种方式，选一种：
 
 | 方式 | 操作 |
@@ -121,7 +123,12 @@ Windows 没有「删了也照样能读」这一说：文件被播放器或杀毒
 
 ```powershell
 # 先装 Inno Setup 6（一次性）：winget install JRSoftware.InnoSetup
-powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = $utf8
+[Console]::OutputEncoding = $utf8
+$OutputEncoding = $utf8
+$PSDefaultParameterValues['*:Encoding'] = 'utf8'
+& .\packaging\build_windows.ps1
 ```
 
 产物：
