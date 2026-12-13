@@ -42,7 +42,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "== 2/3 打包桌面程序 ==" -ForegroundColor Cyan
-& $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock.spec") --noconfirm --clean --distpath dist --workpath build
+& $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock-WebView.spec") --noconfirm --clean --distpath dist --workpath build
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 打包失败" }
 
 $iscc = Find-Iscc
