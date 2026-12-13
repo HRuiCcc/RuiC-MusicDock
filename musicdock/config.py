@@ -14,9 +14,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from ._version import __version__
+
 APP_NAME = "MusicDock"
 APP_CN = "音乐坞"
-VERSION = "1.0.0"
+VERSION = __version__
 
 
 def _path_from_env(name: str, default: Path) -> Path:
