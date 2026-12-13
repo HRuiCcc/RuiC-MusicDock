@@ -14,7 +14,7 @@ ROOT = Path(SPECPATH).resolve()  # packaging 目录
 
 # uvicorn 用 "musicdock.api:app" 这种字符串导入，静态分析看不到，
 # 必须把整个包的所有子模块显式收进来，否则打包后起不来。
-HIDDEN_IMPORTS = collect_submodules("musicdock") + [
+HIDDEN_IMPORTS = collect_submodules("musicdock") + collect_submodules("webview") + [
     "uvicorn.logging",
     "uvicorn.loops",
     "uvicorn.loops.auto",
@@ -30,7 +30,7 @@ HIDDEN_IMPORTS = collect_submodules("musicdock") + [
 ]
 
 a = Analysis(
-    [str(ROOT / "musicdock_app.py")],
+    [str(ROOT / "musicdock_webview_app.py")],
     pathex=[str(ROOT.parent)],
     binaries=[],
     datas=[
