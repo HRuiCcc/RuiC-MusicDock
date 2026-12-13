@@ -1112,3 +1112,8 @@ body.drawer-open .toasts { right: 486px; }
 /* Keep the lyrics pill's deliberately rounded silhouette. */
 .lyrics-float.floating-panel { border-radius: 999px; }
 .drawer.panel { border-radius: 0; }
+
+/* Preserve the compact geometry of the inline library search. */
+.compact-search { border-radius: var(--radius-sm); box-shadow: none; }
+.drawer.panel { box-shadow: -30px 0 80px rgba(0, 0, 0, 0.4); }
+.modal.panel { box-shadow: var(--shadow); }
