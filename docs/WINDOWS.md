@@ -160,3 +160,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 | 单实例 | 再点一次：第二个进程立刻退出，全局只有 1 个 `MusicDock.exe` |
 | 卸载 | 目录、开始菜单、注册表全部清干净 |
 
+## 六、WebView2 桌面窗口原型（实验分支）
+
+当前实验分支 `feature/webview2-prototype` 将桌面入口切换为 PyWebView：
+Python 仍在后台启动 FastAPI，界面由独立的原生窗口承载，不再调用系统默认浏览器。
+Windows 渲染后端明确指定为 `edgechromium`，也就是 Microsoft Edge WebView2，
+不是 IE/MSHTML，也不是启动完整 Edge 浏览器。
+
+在 Windows 10/11 x64 上测试：
+
+```powershell
+# 先按项目原有方式准备 .venv
+scripts\setup.bat
+
+# 构建 WebView2 版本（需要 Inno Setup 6 才会额外生成 Setup.exe）
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+```
+
+产物仍为 `dist\MusicDock\MusicDock.exe` 和可选安装包。此实验版本使用单独的
+`packaging/MusicDock-WebView.spec`，不影响 macOS/Linux 共用的原始 PyInstaller spec。
+
+**运行前提：** 目标 Windows 必须有 Microsoft Edge WebView2 Runtime，以及 pywebview
+所需的 .NET / pythonnet 运行环境。Windows 11 通常已经具备 WebView2 Runtime，
+但不能把“安装了 Edge 浏览器”当成绝对保证；缺少运行时会弹窗提示。首次原型暂时
+使用 Evergreen Runtime，不把几十到上百 MB 的浏览器运行时复制进安装包。
+
+这只是窗口嵌入实验，尚未在目标 Windows 机器完成打包和交互回归。需要重点验证：
+窗口打开与关闭、SSE 实时更新、音频播放、下载进度、第二次启动时已有服务的复用。
+
