@@ -36,13 +36,19 @@ function Find-Iscc {
 }
 
 Write-Host "== 1/3 安装打包依赖 ==" -ForegroundColor Cyan
+& $Python -m pip install --quiet -e .
+if ($LASTEXITCODE -ne 0) {
+  & $Python -m pip install --quiet -e . --index-url https://pypi.tuna.tsinghua.edu.cn/simple
+  if ($LASTEXITCODE -ne 0) { throw "项目依赖安装失败" }
+}
 & $Python -m pip install --quiet --upgrade pyinstaller
 if ($LASTEXITCODE -ne 0) {
   & $Python -m pip install --quiet --upgrade pyinstaller --index-url https://pypi.tuna.tsinghua.edu.cn/simple
+  if ($LASTEXITCODE -ne 0) { throw "PyInstaller 安装失败" }
 }
 
 Write-Host "== 2/3 打包桌面程序 ==" -ForegroundColor Cyan
-& $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock.spec") --noconfirm --clean --distpath dist --workpath build
+& $Python -m PyInstaller (Join-Path $PSScriptRoot "MusicDock-WebView.spec") --noconfirm --clean --distpath dist --workpath build
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 打包失败" }
 
 $iscc = Find-Iscc
