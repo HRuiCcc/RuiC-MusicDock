@@ -65,9 +65,26 @@ if (-not $iscc) {
   exit 0
 }
 
-Write-Host "== 3/3 生成安装包 ==" -ForegroundColor Cyan
-& $iscc (Join-Path $PSScriptRoot "MusicDock.iss")
-if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+Write-Host "== 3/3 准备 WebView2 并生成安装包 ==" -ForegroundColor Cyan
+# 微软官方 Evergreen WebView2 Bootstrapper。安装时若目标机器缺少 Runtime，
+# Inno Setup 会调用该引导程序静默下载并安装；Runtime 本身不被打进安装包。
+$WebView2Bootstrapper = Join-Path $PSScriptRoot "WebView2Setup.exe"
+try {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Write-Host "正在从 Microsoft 下载 WebView2 Evergreen Bootstrapper..."
+  Invoke-WebRequest -UseBasicParsing -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124701" -OutFile $WebView2Bootstrapper
+  if (-not (Test-Path $WebView2Bootstrapper) -or (Get-Item $WebView2Bootstrapper).Length -lt 100KB) {
+    throw "WebView2 Bootstrapper 下载结果无效"
+  }
+
+  & $iscc (Join-Path $PSScriptRoot "MusicDock.iss")
+  if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+}
+finally {
+  if (Test-Path $WebView2Bootstrapper) {
+    Remove-Item $WebView2Bootstrapper -Force
+  }
+}
 
 Write-Host ""
 Get-ChildItem (Join-Path $Root "dist\installer") | ForEach-Object {
