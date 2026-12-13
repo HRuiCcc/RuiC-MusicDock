@@ -81,10 +81,8 @@ def main() -> int:
             import webview
         except Exception as exc:
             raise RuntimeError(
-                "无法加载 pywebview。请确认已安装 WebView2 Runtime，"
-                f"并重新安装程序。
-
-{type(exc).__name__}: {exc}"
+                "Unable to load pywebview. Check that WebView2 Runtime is installed, "
+                f"then reinstall the application.\n\n{type(exc).__name__}: {exc}"
             ) from exc
 
         window = webview.create_window(
