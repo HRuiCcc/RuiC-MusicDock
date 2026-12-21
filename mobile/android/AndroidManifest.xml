@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.ruic.musicdock" android:versionCode="20101" android:versionName="2.1.1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <queries>
+        <package android:name="com.netease.cloudmusic"/>
+        <package android:name="com.tencent.qqmusic"/>
+        <package android:name="cn.kuwo.player"/>
+        <package android:name="com.kugou.android"/>
+        <package android:name="com.sing.client"/>
+    </queries>
+    <application android:name=".Dock" android:label="音乐坞" android:icon="@drawable/logo"
+        android:theme="@style/Dock" android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTask"
+            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="com.ruic.musicdock" android:host="oauth"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".Login" android:exported="false" android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <service android:name=".Player" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
+    </application>
+</manifest>

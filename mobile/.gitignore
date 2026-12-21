@@ -1,0 +1,12 @@
+**/.gradle/
+**/.idea/
+**/local.properties
+**/xcuserdata/
+**/*.xcuserstate
+**/DerivedData/
+**/*.keystore
+**/*.jks
+**/*.p12
+**/*.mobileprovision
+**/*.apk
+**/*.ipa

@@ -4,6 +4,8 @@
 
 <h1 align="center">RuiC-MusicDock</h1>
 
+**[Android 与 iPhone 移动端 2.1.1 测试工程](mobile/README.md)** · 新增本机平台入口和站内登录保存，Android 已在模拟器验证，iOS 待 Xcode 构建和签名。
+
 <p align="center">
   本地优先的液态玻璃音乐播放器<br>
   同步歌词 · 扫码登录 · 多音源搜索 · 无损优先下载

@@ -1,0 +1,9 @@
+<resources>
+    <style name="Dock" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#EDB580</item>
+        <item name="android:windowBackground">#090D0B</item>
+        <item name="android:navigationBarColor">#101612</item>
+        <item name="android:statusBarColor">#090D0B</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

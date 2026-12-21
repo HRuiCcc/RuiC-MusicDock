@@ -1,0 +1,7 @@
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false"/>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>search.5sing.kugou.com</domain>
+        <domain>mobileapi.5sing.kugou.com</domain>
+    </domain-config>
+</network-security-config>
