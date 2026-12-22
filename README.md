@@ -4,8 +4,6 @@
 
 <h1 align="center">RuiC-MusicDock</h1>
 
-**[Android 与 iPhone 移动端 2.1.1 测试工程](mobile/README.md)** · 新增本机平台入口和站内登录保存，Android 已在模拟器验证，iOS 待 Xcode 构建和签名。
-
 <p align="center">
   本地优先的液态玻璃音乐播放器<br>
   同步歌词 · 扫码登录 · 多音源搜索 · 无损优先下载
@@ -332,6 +330,12 @@ pytest -q
   `SHOpenFolderAndSelectItems` 在资源管理器里选中文件、Linux 用 xdg-open；
   都没有时提示不支持。
 - Windows 默认受 260 字符路径限制：下载目录太深 + 歌名太长时可能写入失败，建议把下载目录放在 `D:\Music\MusicDock` 这类短路径。
+
+## 移动端（Android / iPhone）
+
+Android 与 iPhone 轻量原生应用，直接连接音源：多音源聚合搜索、在线播放与本地音频导入、同步歌词、歌单导入、下载队列与离线曲库，并支持网易云、QQ 音乐、酷我、酷狗、5sing 的站内登录会话保存。
+
+更多说明见 [移动端文档](mobile/README.md)。
 
 ## 致谢
 
