@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import AsyncIterator
+from difflib import SequenceMatcher
 from typing import Any
 
 import httpx
@@ -145,11 +146,38 @@ def _clean_keys(source_keys: list[str] | None) -> list[str]:
 _LOW_PRIORITY_WORDS = ("伴奏", "翻唱", "原唱", "cover", "karaoke", "ktv", "纯音乐")
 
 
+def _bigrams(text: str) -> set[str]:
+    return {text[index : index + 2] for index in range(len(text) - 1)}
+
+
+def _fuzzy_similarity(target: str, candidate: str) -> float:
+    """0~1 的模糊相似度：错别字、字序颠倒、只记得一部分时也能区分相关性。
+
+    字符二元组 Dice 系数对无空格的中文查询友好（整串不再是唯一 token），
+    SequenceMatcher 则擅长英文拼写接近的情况，取两者较大值。
+    """
+    if not target or not candidate:
+        return 0.0
+    if target in candidate or candidate in target:
+        # 包含关系已由 token 命中计分，这里按长度接近程度给分，
+        # 让「青花瓷」排在「青花瓷的故事」这类长标题前面。
+        return min(len(target), len(candidate)) / max(len(target), len(candidate))
+    target_grams = _bigrams(target)
+    candidate_grams = _bigrams(candidate)
+    dice = 0.0
+    if target_grams and candidate_grams:
+        dice = 2 * len(target_grams & candidate_grams) / (
+            len(target_grams) + len(candidate_grams)
+        )
+    ratio = SequenceMatcher(None, target, candidate).ratio()
+    return max(dice, ratio)
+
+
 def _rerank(tracks: list[Track], keyword: str) -> list[Track]:
     target = normalize_for_match(keyword)
     tokens = [normalize_for_match(part) for part in keyword.split() if normalize_for_match(part)]
 
-    def score(track: Track) -> tuple[int, int, int, int, int, int]:
+    def score(track: Track) -> tuple[int, int, int, int, int, int, int]:
         title = normalize_for_match(track.title)
         artists = normalize_for_match(track.artist_text)
         haystack = title + artists
@@ -159,7 +187,24 @@ def _rerank(tracks: list[Track], keyword: str) -> list[Track]:
         all_tokens = 1 if tokens and matched == len(tokens) else 0
         # 同一首歌的伴奏/翻唱版本排在正式版后面
         penalty = 1 if any(word in title for word in _LOW_PRIORITY_WORDS) else 0
-        return (exact, -penalty, all_tokens, title_hits, matched, 1 if track.lossless else 0)
+        # 模糊相似度只做同级区分：精确/全部 token 命中的顺序不受影响，
+        # 但打错字或记混字序时，最接近的曲目不再沉在音源原始顺序里。
+        fuzzy = round(
+            1000
+            * max(
+                _fuzzy_similarity(target, title),
+                _fuzzy_similarity(target, haystack),
+            )
+        )
+        return (
+            exact,
+            -penalty,
+            all_tokens,
+            title_hits,
+            matched,
+            fuzzy,
+            1 if track.lossless else 0,
+        )
 
     # sorted 是稳定的，分数相同的曲目保持音源原本的相关性顺序
     return sorted(tracks, key=score, reverse=True)
