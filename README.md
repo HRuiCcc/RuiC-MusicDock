@@ -9,7 +9,7 @@
   同步歌词 · 扫码登录 · 多音源搜索 · 无损优先下载
 </p>
 
-**[下载 macOS 安装包（DMG）](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-2.1.0-macOS-arm64.dmg)** · [下载 Windows 安装版](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-Setup-2.1.0.exe)** · [下载 Linux 安装包](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-2.1.0-Linux-x64.tar.gz)** · [版本说明与校验值](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.0)
+**[下载 macOS 安装包（DMG）](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-2.1.1-macOS-arm64.dmg)** · [下载 Windows 安装版](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-Setup-2.1.1.exe)** · [下载 Linux 安装包](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-2.1.1-Linux-x64.tar.gz)** · [版本说明与校验值](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.1)
 
 适用于 Apple 芯片 Mac（macOS 14 或更高版本）、Windows 10/11 和 Linux。打开对应安装包即可使用，从 2.0 升级时请先退出旧版。曲库和下载设置会保留，音乐平台需重新登录。
 
@@ -79,9 +79,9 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 
 ## Windows / Linux 桌面版（Rust 原生 + 系统 WebView）
 
-2.1.0 的 Rust 后端已适配 Windows 和 Linux，直接使用系统 WebView（Windows WebView2 / Linux WebKitGTK）承载完整桌面界面（扫码登录、独立平台会话、播放、下载队列、拖放和音频标签读取）。整个应用只有约 4.8 MB，不需要 Python、Node.js、PyInstaller 或 Electron。
+2.1.1 的 Rust 后端已适配 Windows 和 Linux，直接使用系统 WebView（Windows WebView2 / Linux WebKitGTK）承载完整桌面界面（扫码登录、独立平台会话、播放、下载队列、拖放和音频标签读取）。整个应用只有约 4.8 MB，不需要 Python、Node.js、PyInstaller 或 Electron。
 
-可直接下载 [Windows 安装版](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-Setup-2.1.0.exe)、[Windows 便携版](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-2.1.0-Windows-x64-portable.zip)、[Linux 压缩包](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-2.1.0-Linux-x64.tar.gz) 或 [Linux .deb](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.0/MusicDock-2.1.0-Linux-x64.deb)。
+可直接下载 [Windows 安装版](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-Setup-2.1.1.exe)、[Windows 便携版](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-2.1.1-Windows-x64-portable.zip)、[Linux 压缩包](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-2.1.1-Linux-x64.tar.gz) 或 [Linux .deb](https://github.com/HRuiCcc/RuiC-MusicDock/releases/download/v2.1.1/MusicDock-2.1.1-Linux-x64.deb)。
 
 | 平台 | 构建命令 | 产物 |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ HTTP 请求统一走 `httpx`，默认读取系统代理：本机能连外网时�
 
 ## macOS 桌面版
 
-[下载 v2.1.0](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.0) 后选择 DMG 安装，或解压 ZIP 后打开 MusicDock.app。应用可以独立运行，无需安装 Python 或 Node.js。
+[下载 v2.1.1](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.1) 后选择 DMG 安装，或解压 ZIP 后打开 MusicDock.app。应用可以独立运行，无需安装 Python 或 Node.js。
 
 本版本采用本地临时签名，尚未通过 Apple 公证。如果 macOS 阻止打开，请核对下载来源和 SHA256SUMS.txt 中的校验值。确认可信后，到「系统设置 → 隐私与安全性」选择「仍要打开」。
 

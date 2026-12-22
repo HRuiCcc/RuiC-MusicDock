@@ -1,6 +1,6 @@
 # 音乐坞 MusicDock 2.1.1 移动端测试版
 
-基于 [HRuiCcc/RuiC-MusicDock 的 main 分支 8d96ec7](https://github.com/HRuiCcc/RuiC-MusicDock/commit/8d96ec794bc572bf80e8efccb98e344bb28c8be0) 开发。上游最近的桌面发行版为 [v2.1.0](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.0)。移动端在独立分支 `mobile/lightweight` 开发，未向上游发布。
+基于 [HRuiCcc/RuiC-MusicDock 的 main 分支](https://github.com/HRuiCcc/RuiC-MusicDock) 开发，源码已合并进 `main`，随 [v2.1.1](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.1) 仓库提供；移动端暂未发布独立安装包。
 
 | 平台 | 最低版本 | 技术方案 | 验证状态 |
 |---|---|---|---|

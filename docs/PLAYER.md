@@ -1,6 +1,6 @@
 # 音乐坞 2.1 桌面版
 
-macOS、Windows 和 Linux 均可从[发布页](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.0)直接下载安装包；Apple 芯片 Mac 也可按 [Rust 桌面版说明](../native/README.md) 构建。
+macOS、Windows 和 Linux 均可从[发布页](https://github.com/HRuiCcc/RuiC-MusicDock/releases/tag/v2.1.1)直接下载安装包；Apple 芯片 Mac 也可按 [Rust 桌面版说明](../native/README.md) 构建。
 
 Windows 和 Linux 版使用 Rust 原生窗口 + 系统 WebView（Windows WebView2 / Linux WebKitGTK），保留完整的扫码登录、独立平台会话和文件拖放/标签读取能力，不再依赖 Python、Node.js、PyInstaller 或 Electron，应用目录约 4.8 MB。
 
