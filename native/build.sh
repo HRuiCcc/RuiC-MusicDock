@@ -16,10 +16,8 @@ cp "${CARGO_TARGET_DIR:-target}/release/musicdock" "$app/Contents/MacOS/MusicDoc
 cp Info.plist "$app/Contents/"
 cp ../LICENSE "$res/"
 cp ../web/*.{js,html,css,svg,lrc,mp3} "$res/web/"
-# 沿用原图标的 16–512 像素资源，省去重复的 512 和 1024 像素副本。
-iconutil -c iconset ../packaging/musicdock.icns -o "$stage/musicdock.iconset"
-rm -f "$stage/musicdock.iconset"/icon_512x512*.png
-iconutil -c icns "$stage/musicdock.iconset" -o "$res/musicdock.icns"
+# 直接复制图标，避免重新编码改变小尺寸图标的半透明边缘。
+cp ../packaging/musicdock.icns "$res/musicdock.icns"
 codesign -s - --force --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 if [[ -e "$out/MusicDock.app" ]]; then mv "$out/MusicDock.app" "$stage/previous.app"; fi
