@@ -189,6 +189,9 @@ class KuwoSource(MusicSource):
             except (TypeError, ValueError):
                 continue
             minutes, sec = divmod(seconds, 60)
+            sec = round(sec, 2)
+            if sec == 60:
+                minutes, sec = minutes + 1, 0
             rendered.append(f"[{int(minutes):02d}:{sec:05.2f}]{text}")
         lrc = "\n".join(rendered)
         return LyricResult(lrc=lrc, source="酷我音乐") if lrc.strip() else None
