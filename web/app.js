@@ -222,7 +222,8 @@ async function init() {
     if (!event.target.closest(".source-board")) $(".source-board").open = false;
   });
   buildSuggestions();
-  initAmbient();
+  const attachVolume = initVolume($("#audio"));
+  initAmbient(attachVolume);
   initPlayer();
   initAccounts();
   await Promise.all([loadSources(), loadSettings()]);
