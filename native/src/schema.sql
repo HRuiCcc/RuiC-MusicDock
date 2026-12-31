@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS downloads (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_downloads_created ON downloads(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_downloads_uid_id ON downloads(uid, id DESC);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL

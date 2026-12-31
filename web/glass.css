@@ -322,3 +322,20 @@ html.webgl :is(.grain, .vignette), .webgl .has-texture #orbCover { display:none;
   -webkit-backdrop-filter:blur(25px) saturate(145%); backdrop-filter:blur(25px) saturate(145%);
 }
 .song-window .track-row.row-enter { animation-duration:180ms; animation-delay:calc(min(var(--i, 0), 6) * 10ms); animation-fill-mode:backwards; }
+
+/* 下载完成后切换到本地播放入口。 */
+.queue-item {grid-template-columns:42px minmax(0,1fr) auto}
+.q-playable {width:100%; color:var(--text); text-align:left; border:0; border-bottom:1px solid var(--line); background:none; align-items:center}
+.q-playable:hover,.q-playable:focus-visible {background:rgba(255,255,255,.055)}
+.q-local-play,.q-end {display:inline-flex;align-items:center;align-self:center;gap:4px;font-size:12px;color:var(--muted)}
+.q-local-play {color:var(--accent-soft);background:rgba(245,194,124,.09);padding:7px 10px;border-radius:16px}
+.q-local-play svg {width:14px;height:14px}
+.local-title {background:none;border:none;color:inherit;text-align:left;padding:0;font:inherit}
+.local-title:hover .t-title {color:var(--accent-soft)}
+.row-btn[data-status="已下载"],.row-btn[data-status="下载中"] {
+  width:48px; height:26px; font-size:11px; white-space:nowrap; flex-shrink:0;
+  border-radius:8px; color:var(--jade); background:rgba(117,202,169,.11);
+}
+.row-btn[data-status="下载中"] {color:var(--accent-soft);background:rgba(245,194,124,.08)}
+#libraryCopies[hidden] {display:none}
+@media(max-width:1080px) { .row-actions .row-btn[data-act="preview"] {min-width:22px} }

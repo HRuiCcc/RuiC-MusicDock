@@ -539,27 +539,20 @@ fn api(st: &State, method: &str, path: &str, q: &str, body: V) -> Result<V> {
             v["tracks"] = db.lock().unwrap().remember(tracks)?;
             Ok(v)
         }
+        ("GET", "downloaded") => db.lock().unwrap().local_index(),
         ("GET", "downloads") => Ok(st.jobs.lock().unwrap().snapshot()),
         ("POST", "downloads") => {
             let items = sources::list(&body["items"]);
             if !(1..=100).contains(&items.len()) {
                 return Err("一次请选择 1 到 100 首".into());
             }
-            let tracks: Vec<_> = {
-                let db = db.lock().unwrap();
-                items
-                    .iter()
-                    .filter_map(|item| db.track(s(&item["uid"])).ok())
-                    .collect()
-            };
-            if tracks.is_empty() {
-                return Err("搜索结果已过期，请重新搜索".into());
-            }
-            Ok(st
-                .jobs
-                .lock()
-                .unwrap()
-                .enqueue(tracks, body["quality"].as_str().unwrap_or("lossless")))
+            let mut queue = st.jobs.lock().unwrap();
+            let database = db.lock().unwrap();
+            queue.enqueue(
+                &database,
+                items,
+                body["quality"].as_str().unwrap_or("lossless"),
+            )
         }
         ("DELETE", p) if p.starts_with("downloads/") => st.jobs.lock().unwrap().cancel(&p[10..]),
         _ => Err("无此操作".into()),
@@ -617,6 +610,18 @@ pub fn handle(mut req: Request, st: &State) {
     }
     if let Some(rest) = path.strip_prefix("library/") {
         return library(req, st, rest, &q);
+    }
+    // 搜索结果或旧播放列表仍指向试听接口时，也优先读取本地音频。
+    if matches!(method.as_str(), "GET" | "HEAD")
+        && let Some(key) = path.strip_prefix("preview/")
+    {
+        let local = st.db.lock().unwrap().downloaded(&decode(key));
+        if let Ok(Some(item)) = local {
+            let file = Path::new(s(&item["path"]));
+            if let Some(mime) = media::audio_mime(file) {
+                return send_file(req, file, mime);
+            }
+        }
     }
     if method == "GET" {
         if path == "events" {

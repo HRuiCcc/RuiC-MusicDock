@@ -303,6 +303,9 @@ async def _download(
         track = tracks[index]
         print(f"准备下载：{track.artist_text} - {track.title}（{track.max_quality_label}）")
         jobs = manager.enqueue([track], quality)
+        if not jobs:
+            print("已下载或已在下载队列，跳过重复任务。")
+            return 0
         job_id = jobs[0]["id"]
         last_line = ""
         while True:
