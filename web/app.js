@@ -40,6 +40,8 @@ const state = {
   },
   queue: { active: [], recent: [] },
   library: [],
+  downloaded: new Map(),
+  showCopies: false,
   settings: null,
   playing: null,
   searchSource: null,
@@ -90,6 +92,24 @@ function normalizeMatch(text) {
     .replace(/[\s\-_·.,，。!！?？()（）\[\]【】'"]+/g, "");
 }
 
+// 只在原评分相同时比较。支持歌手在前的连写，以及一次增、删、替换或相邻换位。
+function fuzzyMatch(query, title, artist) {
+  if (!query || !title) return 0;
+  if (artist && query === artist + title) return 0.5;
+  if (query.length < 3 || Math.abs(query.length - title.length) > 2) return 0;
+  const a = Array.from(query), b = Array.from(title);
+  if (a.length < 3 || Math.abs(a.length - b.length) > 1) return 0;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length !== b.length) {
+    const [longer, shorter] = a.length > b.length ? [a, b] : [b, a];
+    return longer.slice(i + 1).join("") === shorter.slice(i).join("") ? 0.25 : 0;
+  }
+  if (i === a.length) return 0; // 已计入精确命中
+  if (a[i] === b[i + 1] && a[i + 1] === b[i]) i++;
+  return a.slice(i + 1).join("") === b.slice(i + 1).join("") ? 0.25 : 0;
+}
+
 function sortResults() {
   const target = normalizeMatch(state.search.keyword);
   const tokens = state.search.keyword
@@ -98,7 +118,8 @@ function sortResults() {
     .filter(Boolean);
   const score = (track) => {
     const title = normalizeMatch(track.title);
-    const haystack = title + normalizeMatch(track.artist_text);
+    const artist = normalizeMatch(track.artist_text);
+    const haystack = title + artist;
     const matched = tokens.filter((token) => haystack.includes(token)).length;
     const titleHits = tokens.filter((token) => title.includes(token)).length;
     const exact = title === target ? 1 : 0;
@@ -110,7 +131,8 @@ function sortResults() {
       (tokens.length && matched === tokens.length ? 10 : 0) +
       titleHits * 4 +
       matched * 2 +
-      (track.lossless ? 3 : 0)
+      (track.lossless ? 3 : 0) +
+      fuzzyMatch(target, title, artist)
     );
   };
   const scores = state.search.scores ??= new Map();
@@ -200,10 +222,12 @@ async function init() {
     if (!event.target.closest(".source-board")) $(".source-board").open = false;
   });
   buildSuggestions();
-  initAmbient();
+  const attachVolume = initVolume($("#audio"));
+  initAmbient(attachVolume);
   initPlayer();
   initAccounts();
   await Promise.all([loadSources(), loadSettings()]);
+  window.addEventListener("focus", refreshDownloaded);
   connectEvents();
   routeFromHash();
   refreshLibraryStats();
@@ -305,6 +329,11 @@ function bindGlobalEvents() {
   $("#libraryFolderBtn").addEventListener("click", openMusicFolder);
   $("#openFolderBtn").addEventListener("click", openMusicFolder);
 
+  $("#libraryCopies").addEventListener("click", () => {
+    state.showCopies = !state.showCopies;
+    groupLibraryFiles();
+    renderLibrary();
+  });
   $("#libraryFilter").addEventListener("input", (event) => {
     state.libraryFilter = event.target.value.trim();
     renderLibrary();
@@ -430,7 +459,7 @@ async function refreshLibraryStats() {
     const payload = await api("api/library?limit=1");
     const stats = payload.stats || { count: 0, size: 0 };
     $("#libraryStats").textContent = stats.count
-      ? `${stats.count} 首 · ${fmtBytes(stats.size)}${state.settings ? ` · ${state.settings.save_dir}` : ""}`
+      ? `${stats.count} 个文件 · ${fmtBytes(stats.size)}${state.settings ? ` · ${state.settings.save_dir}` : ""}`
       : "还没有下载记录。";
   } catch {
     /* 统计失败不打扰 */
@@ -703,6 +732,7 @@ const resultsWindow = new SongRows("#results", 69, trackRow, (row, track) => {
   const checked = state.selected.has(track.uid);
   row.classList.toggle("is-selected", checked);
   row.classList.toggle("is-playing", state.playing?.uid === track.uid);
+  syncRowDownload(row, track);
   const box = row.querySelector(".row-check");
   if (box.checked !== checked) box.checked = checked;
 });
@@ -896,6 +926,11 @@ function emptyResults() {
 }
 
 function coverNode(track, className) {
+  if (track.kind === "library" && track.id) {
+    const image = el("img", { class: className, src: "api/library/" + track.id + "/cover", alt: "", loading: "lazy" });
+    image.addEventListener("error", () => image.replaceWith(fallbackCover(className)), {once:true});
+    return image;
+  }
   if (track.cover_url && /^https?:\/\//i.test(track.cover_url)) {
     const image = el("img", {
       class: className,
@@ -926,29 +961,96 @@ function updateSelectionBar() {
 
 /* ---------- 下载 ---------- */
 
+let indexVersion = 0;
+const pendingUIDs = new Set();
+function isQueued(uid) {
+  return pendingUIDs.has(uid) || state.queue.active.some(job => job.track.uid === uid);
+}
+
+function syncRowDownload(row, track) {
+  const save = row.querySelector('[data-act="download"]');
+  const play = row.querySelector('[data-act="preview"]');
+  const saved = state.downloaded.has(track.uid);
+  const status = saved ? "已下载" : isQueued(track.uid) ? "下载中" : "下载";
+  if (save.dataset.status === status) return;
+  save.dataset.status = status;
+  save.title = saved ? "本地已有，点左侧播放" : status;
+  save.setAttribute("aria-label", status + " " + track.title);
+  save.disabled = status === "下载中";
+  save.replaceChildren(status === "下载" ? icon("download") : status);
+  play.title = saved ? "播放本地文件" : "试听";
+  play.setAttribute("aria-label", play.title + " " + track.title);
+}
+
+function syncDownloads() {
+  for (const row of $$("#results [data-uid]")) {
+    const track = state.results.get(row.dataset.uid);
+    if (track) syncRowDownload(row, track);
+  }
+  preferLocalPlayback();
+}
+
+async function refreshDownloaded() {
+  const version = ++indexVersion;
+  // 忽略比入库事件更早发出的请求，避免旧快照覆盖刚下载的曲目。
+  const data = await api("api/downloaded").catch(() => null);
+  if (!data || version !== indexVersion) return;
+  state.downloaded = new Map(data.items.map(item => [item.uid, item]));
+  syncDownloads();
+  renderQueue();
+}
+
+function registerDownloads(items) {
+  if (!items.length) return;
+  indexVersion++;
+  for (const item of items) state.downloaded.set(item.uid, item);
+  syncDownloads();
+  renderQueue();
+}
+
 async function enqueueTracks(tracks) {
-  if (!tracks.length) return;
+  const unique = new Map(tracks.map(track => [track.uid, track]));
+  const todo = [...unique.values()].filter(t => !isQueued(t.uid));
+  if (!todo.length) {
+    if (unique.size) toast("已在下载队列", "无需重复添加。");
+    return;
+  }
+  for (const t of todo) pendingUIDs.add(t.uid);
+  syncDownloads();
   try {
     const payload = await api("api/downloads", {
       method: "POST",
-      body: JSON.stringify({
-        items: tracks.map((track) => ({ uid: track.uid })),
-        quality: state.quality,
-      }),
+      body: JSON.stringify({ items: todo.map(t => ({ uid: t.uid })), quality: state.quality }),
     });
-    toast(
-      `已加入队列`,
-      `${payload.count} 首 · ${state.quality === "lossless" ? "无损优先" : state.quality === "standard" ? "标准音质" : "最高音质"}`,
-      "success"
-    );
-    openQueue();
+    registerDownloads(payload.existing || []);
+    const skipped = payload.existing?.length || 0;
+    const busy = (payload.pending?.length || 0) + unique.size - todo.length;
+    const expired = payload.expired?.length || 0;
+    const notes = [];
+    if (payload.count) notes.push(payload.count + " 首新任务");
+    if (skipped) notes.push(skipped + " 首已下载");
+    if (busy) notes.push(busy + " 首下载中");
+    if (expired) notes.push(expired + " 首需重新搜索");
+    if (payload.count) {
+      toast("已加入队列", notes.join(" · "), "success");
+      openQueue();
+    } else if (skipped) {
+      const msg = unique.size === 1 ? todo[0].title + " · 可直接播放本地文件" : notes.join(" · ");
+      toast("已下载", msg, "success", 2500);
+    } else {
+      toast("已在下载队列", notes.join(" · "));
+    }
   } catch (error) {
     toast("加入队列失败", error.message, "error");
+  } finally {
+    for (const t of todo) pendingUIDs.delete(t.uid);
+    syncDownloads();
   }
 }
 
 function connectEvents() {
   const events = new EventSource("api/events");
+  // 首次连接与断线重连时均会收到 snapshot。
   events.onmessage = (event) => {
     let payload;
     try {
@@ -958,6 +1060,8 @@ function connectEvents() {
     }
     if (payload.type === "snapshot") {
       state.queue = payload.data;
+      syncDownloads();
+      refreshDownloaded();
       renderQueue();
       return;
     }
@@ -967,6 +1071,7 @@ function connectEvents() {
     }
     // 文件入库后再更新曲库，每首只请求一次。
     if (payload.type === "library") {
+      registerDownloads([payload.item]);
       if (state.view === "library") loadLibrary();
       else refreshLibraryStats();
     }
@@ -987,6 +1092,7 @@ function applyJob(job) {
   state.queue.recent = state.queue.recent.filter((item) => item.id !== job.id);
   if (ACTIVE_STATES.has(job.status)) {
     state.queue.active.unshift(job);
+    syncDownloads();
     if (state.queue.active.length > 1 && $("#queueDrawer").classList.contains("is-open")) {
       $("#queueActive").prepend(queueItem(job, true));
       updateQueueCount();
@@ -994,6 +1100,7 @@ function applyJob(job) {
     }
   } else {
     state.queue.recent.unshift(job);
+    syncDownloads();
     state.queue.recent = state.queue.recent.slice(0, 30);
     if (!wasDone && job.status === "done") {
       toast("下载完成", `${job.track.title} · ${job.quality_label}`, "success", 2600);
@@ -1011,7 +1118,7 @@ function updateQueueCount() {
   $("#queueCount").textContent = String(activeCount);
   $("#queueSummary").textContent = activeCount
     ? `${activeCount} 个任务进行中`
-    : state.queue.recent.length
+    : state.queue.recent.length || state.downloaded.size
       ? "队列空闲"
       : "还没有任务";
 
@@ -1032,11 +1139,39 @@ function renderQueue() {
     activeContainer.append(fragment);
   }
 
-  if (!state.queue.recent.length) {
+  const recent = recentJobs();
+  if (!recent.length) {
     recentContainer.append(el("p", { class: "queue-empty", text: "还没有完成的任务。" }));
   } else {
-    for (const job of state.queue.recent.slice(0, 8)) recentContainer.append(queueItem(job, false));
+    for (const job of recent.slice(0, 8)) recentContainer.append(queueItem(job, false));
   }
+}
+
+function downloadedTracks() {
+  return [...state.downloaded.values()].sort((a, b) => b.id - a.id);
+}
+
+// 跨重启恢复“最近完成”。同一首歌只显示一条可播放记录。
+function recentJobs() {
+  const recent = [], seen = new Set();
+  for (const job of state.queue.recent) {
+    if (job.status === "done") {
+      if (seen.has(job.track.uid) || !state.downloaded.has(job.track.uid)) continue;
+      seen.add(job.track.uid);
+    }
+    recent.push(job);
+  }
+  if (recent.length < 8) {
+    for (const item of downloadedTracks()) {
+      if (seen.has(item.uid)) continue;
+      recent.push({
+        id: "local-" + item.id, status: "done", track: item, bytes_done: item.size,
+        quality_label: item.quality === "flac" ? "无损" : (item.quality || item.ext || "").toUpperCase(),
+      });
+      if (recent.length >= 8) break;
+    }
+  }
+  return recent;
 }
 
 function updateJobRow(row, job, active) {
@@ -1058,10 +1193,21 @@ function updateJobRow(row, job, active) {
 }
 
 function queueItem(job, active) {
+  const local = !active && job.status === "done" && state.downloaded.get(job.track.uid);
   const item = el(
-    "div",
-    { class: "queue-item", dataset:{job:job.id} },
-    coverNode(job.track, "cover"),
+    local ? "button" : "div",
+    local ? {
+      type: "button", class: "queue-item q-playable", dataset: {job: job.id, local: local.id},
+      "aria-label": "播放本地文件 " + local.title + " " + local.artist_text,
+      onclick: () => {
+        const list = downloadedTracks();
+        const index = list.findIndex(t => t.uid === local.uid);
+        if (index < 0) return toast("本地文件不可用", "请刷新曲库。", "error");
+        closeQueue();
+        startList(list.map(asLibraryTrack), index);
+      },
+    } : { class: "queue-item", dataset: {job: job.id} },
+    coverNode(local ? asLibraryTrack(local) : job.track, "cover"),
     el(
       "div",
       { style: "min-width:0" },
@@ -1086,7 +1232,8 @@ function queueItem(job, active) {
           },
           icon("close")
         )
-      : el("span", { title: job.path || "", style: "align-self:center;color:var(--faint);font-size:10px;text-align:right" }, job.status === "done" ? "完成" : "失败")
+      : local ? el("span", {class:"q-local-play"}, icon("play"),"播放")
+        : el("span", {class:"q-end"}, job.status === "canceled" ? "已取消" : "失败")
   );
   updateJobRow(item, job, active);
   return item;
@@ -1106,6 +1253,7 @@ function openQueue() {
   $("#overlay").hidden = false;
   document.body.classList.add("drawer-open");
   renderQueue();
+  refreshDownloaded();
 }
 
 function closeQueue() {
@@ -1128,6 +1276,7 @@ async function openMusicFolder() {
 
 const libraryWindow = new SongRows("#libraryList", 69, libraryRow);
 let indexedSongs = null, searchTexts = [];
+let allLibraryFiles = [];
 let libraryRequest = 0;
 
 function filteredLibrary() {
@@ -1151,10 +1300,11 @@ async function loadLibrary() {
   try {
     const payload = await api("api/library?limit=500");
     if (state.view !== "library" || request !== libraryRequest) return;
-    state.library = payload.items;
+    allLibraryFiles = payload.items;
+    groupLibraryFiles();
     const stats = payload.stats || { count: 0, size: 0 };
     $("#libraryStats").textContent = stats.count
-      ? `${stats.count} 首 · ${fmtBytes(stats.size)}${state.settings ? ` · ${state.settings.save_dir}` : ""}`
+      ? `${stats.count} 个文件 · ${fmtBytes(stats.size)}${state.settings ? ` · ${state.settings.save_dir}` : ""}`
       : "还没有下载记录。";
     renderLibrary();
   } catch (error) {
@@ -1162,6 +1312,22 @@ async function loadLibrary() {
     libraryWindow.clear();
     container.replaceChildren(el("p", { class: "queue-empty", text: `曲库加载失败：${error.message}` }));
   }
+}
+
+function groupLibraryFiles() {
+  const seen = new Set();
+  const grouped = allLibraryFiles.filter(item => {
+    if (!item.uid || !item.exists) return true;
+    if (seen.has(item.uid)) return false;
+    seen.add(item.uid);
+    return true;
+  });
+  const extra = allLibraryFiles.length - grouped.length;
+  const btn = $("#libraryCopies");
+  btn.hidden = !extra;
+  btn.textContent = state.showCopies ? "收起副本" : "显示副本 (" + extra + ")";
+  btn.setAttribute("aria-pressed", String(state.showCopies));
+  state.library = state.showCopies ? allLibraryFiles : grouped;
 }
 
 function renderLibrary() {
@@ -1209,11 +1375,12 @@ function libraryRow(item) {
   const row = el("div", { class: "lib-row", dataset: { id: String(item.id) } });
   row.append(
     el(
-      "div",
-      { class: "track-main" },
-      coverNode({ cover_url: item.cover_url }, "cover"),
+      "button",
+      { type: "button", class: "track-main local-title", dataset: {lib: "play", id: String(item.id)},
+        "aria-label": "播放本地文件 " + item.title, title: "播放本地文件" },
+      coverNode(asLibraryTrack(item), "cover"),
       el(
-        "div",
+        "span",
         { class: "track-text" },
         el("span", { class: "t-title", text: item.title, title: item.title }),
         el(
@@ -1254,8 +1421,8 @@ function libraryRow(item) {
       ),
       el(
         "button",
-        { type: "button", class: "row-btn", dataset: { lib: "cover", id: String(item.id) }, title: "下载专辑封面", "aria-label": "下载专辑封面" },
-        icon("download")
+        { type: "button", class: "row-btn", dataset: { lib: "cover", id: String(item.id) }, title: "保存专辑封面", "aria-label": "保存专辑封面" },
+        icon("picture")
       ),
       el(
         "button",
@@ -1346,7 +1513,9 @@ async function handleLibraryAction(event) {
     }
     try {
       await api(`api/library/${id}?delete_file=true`, { method: "DELETE" });
-      state.library = state.library.filter((entry) => entry.id !== id);
+      allLibraryFiles = allLibraryFiles.filter(entry => entry.id !== id);
+      groupLibraryFiles();
+      await refreshDownloaded();
       deck.list = deck.list.filter(track => track.kind !== "library" || track.id !== id);
       if (state.playing) deck.index = deck.list.indexOf(state.playing);
       renderLibrary();
@@ -1568,7 +1737,7 @@ function renderPlaylistResult(container, payload, status) {
         "div",
         { class: "playlist-item" },
         el("label", { class: "check" }, checkbox),
-        el("span", { class: "pl-title", text: track.title, title: track.title }),
+        el("span", { class: "pl-title", text: track.title + (state.downloaded.has(track.uid) ? " · 已下载" : ""), title: track.title }),
         el("span", { class: "pl-artist", text: track.artist_text })
       )
     );
@@ -1659,6 +1828,7 @@ function switchView(view) {
     libraryRequest++;
     libraryWindow.clear();
     state.library = [];
+    allLibraryFiles = [];
     indexedSongs = null;
     searchTexts = [];
   }

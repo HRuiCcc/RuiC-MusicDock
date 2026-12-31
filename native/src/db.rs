@@ -9,10 +9,18 @@ pub struct Db {
 fn field(row: &Row, k: &str) -> String {
     row.get::<_, String>(k).unwrap_or_default()
 }
+pub fn local_track(mut item: V) -> V {
+    // 返回给播放入口的索引不需要文件路径或远端封面地址。
+    if let Some(fields) = item.as_object_mut() {
+        fields.remove("path");
+        fields.remove("cover_url");
+    }
+    item
+}
 fn row_item(row: &Row) -> rusqlite::Result<V> {
     let path = field(row, "path");
     let artists: V = serde_json::from_str(&field(row, "artists")).unwrap_or(json!([]));
-    let mut v = json!({"artists":artists,"artist_text":sources::list(&artists).iter().map(s).collect::<Vec<_>>().join(" / "),"exists":Path::new(&path).is_file(),"lyrics":row.get::<_,i64>("lyrics").unwrap_or(0)!=0});
+    let mut v = json!({"artists":artists,"artist_text":sources::list(&artists).iter().map(s).collect::<Vec<_>>().join(" / "),"exists":fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() > 0),"lyrics":row.get::<_,i64>("lyrics").unwrap_or(0)!=0});
     for key in [
         "uid",
         "title",
@@ -160,6 +168,41 @@ impl Db {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(json!({"items":rows,"stats":self.stats()?}))
     }
+    // 已下载以持久化的音源和曲目 ID 为准，不依赖临时搜索表或最近任务。
+    // 旧版本可能留有多份副本，最新文件不存在时继续尝试其他副本。
+    pub fn downloaded(&self, uid: &str) -> Result<Option<V>> {
+        let mut query = self
+            .db
+            .prepare_cached("SELECT * FROM downloads WHERE uid = ?1 ORDER BY id DESC")?;
+        let mut rows = query.query([uid])?;
+        while let Some(row) = rows.next()? {
+            let item = row_item(row)?;
+            if item["exists"] == true {
+                return Ok(Some(item));
+            }
+        }
+        Ok(None)
+    }
+    pub fn local_index(&self) -> Result<V> {
+        let mut query = self
+            .db
+            .prepare("SELECT * FROM downloads ORDER BY id DESC")?;
+        let mut rows = query.query([])?;
+        let mut seen = std::collections::HashSet::new();
+        let mut items = Vec::new();
+        while let Some(row) = rows.next()? {
+            let uid = field(row, "uid");
+            if seen.contains(&uid) {
+                continue;
+            }
+            let item = row_item(row)?;
+            if item["exists"] == true {
+                seen.insert(uid);
+                items.push(local_track(item));
+            }
+        }
+        Ok(json!({"items":items}))
+    }
     pub fn item(&self, id: i64) -> Result<V> {
         Ok(self
             .db
@@ -178,7 +221,8 @@ impl Db {
         Ok(json!({"deleted":id}))
     }
     pub fn add(&self, t: &V, target: &sources::Target, path: &Path, lrc: bool) -> Result<V> {
-        self.db.execute("INSERT INTO downloads (uid,source,source_id,title,artists,album,quality,ext,path,size,duration,cover_url,provider,lyrics,created_at)
+        // 写入前已独占创建目标文件。文件曾被外部删除时更新遗留的唯一路径记录。
+        self.db.execute("INSERT OR REPLACE INTO downloads (uid,source,source_id,title,artists,album,quality,ext,path,size,duration,cover_url,provider,lyrics,created_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%S','now','localtime'))",params![
             s(&t["uid"]),s(&t["source"]),s(&t["source_id"]),s(&t["title"]),t["artists"].to_string(),s(&t["album"]),
             target.quality,target.ext,path.to_string_lossy(),path.metadata()?.len(),t["duration"].as_i64().unwrap_or(0),s(&t["cover_url"]),target.provider,lrc])?;

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS downloads (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_downloads_created ON downloads(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_downloads_uid_id ON downloads(uid, id DESC);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -88,7 +89,7 @@ class Library:
         with self._connect() as conn:
             cursor = conn.execute(
                 """
-                INSERT INTO downloads
+                INSERT OR REPLACE INTO downloads
                 (uid, source, source_id, title, artists, album, quality, ext,
                  path, size, duration, cover_url, provider, lyrics, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -119,6 +120,23 @@ class Library:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM downloads WHERE id = ?", (item_id,)).fetchone()
         return self._row(row)
+
+    def downloaded(self, uids: set[str] | None = None) -> dict[str, dict[str, Any]]:
+        """按音源和歌曲 ID 选最新的可用文件，兼容旧版本留下的多份副本。"""
+        if uids is not None and not uids:
+            return {}
+        sql = "SELECT * FROM downloads"
+        if uids is not None:
+            sql += " WHERE uid IN (" + ",".join("?" for _ in uids) + ")"
+        items = {}
+        with self._connect() as conn:
+            for row in conn.execute(sql + " ORDER BY id DESC", tuple(uids or ())):
+                if row["uid"] in items:
+                    continue
+                item = self._row(row)
+                if item and item["exists"]:
+                    items[item["uid"]] = item
+        return items
 
     def list(self, limit: int = 200, query: str = "") -> list[dict[str, Any]]:
         sql = "SELECT * FROM downloads"
@@ -181,5 +199,9 @@ class Library:
             item["artists"] = [item.get("artists") or "未知艺术家"]
         item["artist_text"] = " / ".join(item["artists"])
         item["lyrics"] = bool(item.get("lyrics"))
-        item["exists"] = Path(item["path"]).exists() if item.get("path") else False
+        path = Path(item["path"])
+        try:
+            item["exists"] = path.is_file() and path.stat().st_size > 0
+        except OSError:
+            item["exists"] = False
         return item

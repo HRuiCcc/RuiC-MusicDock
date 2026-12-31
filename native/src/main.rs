@@ -278,6 +278,63 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn reuse_downloads_after_restart() -> Result<()> {
+        let tmp = Scratch::new();
+        let path = tmp.0.join("library.db");
+        let older = tmp.0.join("old.mp3");
+        let newer = tmp.0.join("new.mp3");
+        let db = db::Db::at(&path, tmp.0.clone())?;
+        let song = json!({"uid":"a:1", "source":"a", "source_id":"1", "title":"Test"});
+        let target = sources::Target {
+            url: String::new(),
+            quality: "320k".into(),
+            ext: "mp3".into(),
+            provider: "test",
+            referer: "",
+        };
+        for file in [&older, &newer] {
+            fs::write(file, b"ID3")?;
+            db.add(&song, &target, file, false)?;
+        }
+        drop(db);
+        let db = Arc::new(Mutex::new(db::Db::at(&path, tmp.0.clone())?));
+        // 不启动工作线程，保持新任务在队列中，避免发起外部请求。
+        let queue = jobs::Queue::new(db.clone(), 0);
+        let mut q = queue.lock().unwrap();
+        let mut db = db.lock().unwrap();
+        assert!(db.track("a:1").is_err());
+        let items = db.local_index()?;
+        assert_eq!(sources::list(&items["items"]).len(), 1);
+        assert_eq!(items["items"][0]["id"], 2);
+        assert!(items["items"][0].get("path").is_none());
+        fs::write(&newer, b"")?;
+        let saved = q.enqueue(&db, std::slice::from_ref(&song), "lossless")?;
+        assert_eq!(saved["count"], 0);
+        assert_eq!(saved["existing"][0]["id"], 1);
+
+        let other = json!({"uid":"b:1", "title":"Test"});
+        db.remember(vec![
+            sources::Track(song.clone(), json!({})),
+            sources::Track(other.clone(), json!({})),
+        ])?;
+        let batch = [song.clone(), other.clone(), other, json!({"uid":"expired"})];
+        let first = q.enqueue(&db, &batch, "standard")?;
+        assert_eq!(first["count"], 1);
+        assert_eq!(first["jobs"][0]["track"]["uid"], "b:1");
+        assert_eq!(first["expired"], json!(["expired"]));
+        let again = q.enqueue(&db, &batch, "standard")?;
+        assert_eq!(again["count"], 0);
+        assert_eq!(again["pending"], json!(["b:1"]));
+        q.cancel(s(&first["jobs"][0]["id"]))?;
+        fs::remove_file(&older)?;
+        assert!(db.downloaded("a:1")?.is_none());
+        assert_eq!(q.enqueue(&db, &batch, "standard")?["count"], 2);
+        fs::write(&older, b"ID3")?;
+        db.add(&song, &target, &older, false)?;
+        assert_eq!(db.stats()?["count"], 2);
+        Ok(())
+    }
+    #[test]
     fn offline_download_and_library() -> Result<()> {
         let tmp = Scratch::new();
         let db = Arc::new(Mutex::new(db::Db::at(
@@ -308,11 +365,14 @@ mod tests {
         let task = sources::Track(row, json!({"url":format!("{base}/song"),"ext":"mp3"}));
         let q = jobs::Queue::new(db.clone(), 1);
         let rx = q.lock().unwrap().subscribe();
-        let jobs = q
-            .lock()
-            .unwrap()
-            .enqueue(vec![task.clone(), task], "standard");
-        assert_eq!(jobs["jobs"][0]["id"], jobs["jobs"][1]["id"]);
+        db.lock().unwrap().remember(vec![task])?;
+        let request = json!({"uid":"wikimedia:1"});
+        let jobs = q.lock().unwrap().enqueue(
+            &db.lock().unwrap(),
+            &[request.clone(), request.clone()],
+            "standard",
+        )?;
+        assert_eq!(jobs["count"], 1);
         loop {
             let v: V = serde_json::from_str(&rx.recv_timeout(Duration::from_secs(8))?)?;
             if v["job"]["status"] == "failed" {
@@ -323,7 +383,13 @@ mod tests {
             }
         }
         handle.join().unwrap();
+        let dedup = q
+            .lock()
+            .unwrap()
+            .enqueue(&db.lock().unwrap(), &[request], "standard")?;
         let db = db.lock().unwrap();
+        assert_eq!(dedup["count"], 0);
+        assert_eq!(dedup["existing"][0]["uid"], "wikimedia:1");
         let lib = db.library("晚", 500)?;
         assert_eq!(lib["stats"]["count"], 1);
         let item = &lib["items"][0];

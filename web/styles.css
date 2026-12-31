@@ -316,6 +316,7 @@ kbd {
 
 .select-wrap { position: relative; }
 select {
+  color-scheme: dark;
   appearance: none; -webkit-appearance: none;
   height: 46px; padding: 0 36px 0 14px;
   background: rgba(255, 255, 255, 0.035)
@@ -325,6 +326,8 @@ select {
   color: var(--text-2); font-size: 13px; cursor: pointer;
   transition: border-color 180ms var(--ease), background 180ms var(--ease);
 }
+/* 浅色系统下，原生下拉菜单可能使用白色背景并继承浅色文字。 */
+select option { color: var(--text); background-color: var(--panel); }
 select:hover { border-color: var(--line-strong); color: var(--text); }
 select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 

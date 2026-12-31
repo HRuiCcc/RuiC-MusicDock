@@ -151,22 +151,33 @@ class DownloadManager:
     # ---------- 对外接口 ----------
 
     def enqueue(self, tracks: Iterable[Track], quality_pref: str = "lossless") -> list[dict]:
+        return self.enqueue_batch({track.uid: track for track in tracks}, quality_pref)["jobs"]
+
+    def enqueue_batch(self, tracks: dict[str, Track | None], quality_pref: str) -> dict:
+        # 从检查到加入队列之间没有 await，并发请求不会重复创建任务。
         quality_pref = quality_pref if quality_pref in {"lossless", "best", "standard"} else "lossless"
+        existing = self.library.downloaded(set(tracks))
+        active = {job.track.uid for job in self.jobs.values() if job.active}
+        pending, expired = [], []
         created: list[DownloadJob] = []
-        for track in tracks:
-            existing = next(
-                (job for job in self.jobs.values() if job.track.uid == track.uid and job.active),
-                None,
-            )
-            if existing:
-                created.append(existing)
+        for uid, track in tracks.items():
+            if uid in existing:
+                continue
+            if uid in active:
+                pending.append(uid)
+                continue
+            if track is None:
+                expired.append(uid)
                 continue
             job = DownloadJob(track=track, quality_pref=quality_pref)
             self.jobs[job.id] = job
             self.queue.put_nowait(job)
             created.append(job)
             self._emit({"type": "job", "job": job.to_dict()})
-        return [job.to_dict() for job in created]
+        return {
+            "count": len(created), "jobs": [job.to_dict() for job in created],
+            "existing": list(existing.values()), "pending": pending, "expired": expired,
+        }
 
     def cancel(self, job_id: str) -> bool:
         job = self.jobs.get(job_id)

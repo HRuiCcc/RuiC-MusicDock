@@ -218,7 +218,10 @@ def create_app() -> FastAPI:
 
     @app.get("/api/preview/{uid:path}")
     async def preview(request: Request, uid: str):
-        """试听代理：替浏览器补上 Referer/Range，避免第三方直链防盗链。"""
+        """先读本地文件，未下载时再代理试听。"""
+        local = request.app.state.library.downloaded({uid}).get(uid)
+        if local:
+            return _stream_file(Path(local["path"]), request)
         track = _require_track(request, uid)
         source = get_source(track.source)
         client = make_client()
@@ -271,6 +274,11 @@ def create_app() -> FastAPI:
             await client.aclose()
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    @app.get("/api/downloaded")
+    def downloaded(request: Request):
+        items = request.app.state.library.downloaded().values()
+        return {"items": [_local_track(item) for item in items]}
+
     @app.post("/api/downloads")
     async def enqueue_downloads(request: Request, payload: DownloadRequest):
         if not payload.items:
@@ -279,15 +287,17 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail="一次最多 100 首")
         search_service: SearchService = request.app.state.search
         manager: DownloadManager = request.app.state.manager
-        tracks: list[Track] = []
+        # 保留缓存失效的 UID，让已完成或进行中的任务也能命中。
+        tracks = {}
         for item in payload.items:
             track = _resolve_item(search_service, item)
-            if track and track.source in BY_KEY:
-                tracks.append(track)
-        if not tracks:
+            uid = track.uid if track else str(item.get("uid") or "")
+            tracks[uid] = track if track and track.source in BY_KEY else None
+        result = manager.enqueue_batch(tracks, payload.quality)
+        if not (result["count"] or result["existing"] or result["pending"]):
             raise HTTPException(status_code=404, detail="搜索结果已过期，请重新搜索")
-        jobs = manager.enqueue(tracks, payload.quality)
-        return {"jobs": jobs, "count": len(jobs)}
+        result["existing"] = [_local_track(item) for item in result["existing"]]
+        return result
 
     @app.get("/api/downloads")
     async def download_snapshot(request: Request):
@@ -559,6 +569,10 @@ def _require_track(request: Request, uid: str) -> Track:
     if not track:
         raise HTTPException(status_code=404, detail="结果已过期，请重新搜索")
     return track
+
+
+def _local_track(item: dict) -> dict:
+    return {k: v for k, v in item.items() if k not in {"path", "cover_url"}}
 
 
 def _resolve_item(search_service: SearchService, item: dict[str, Any]) -> Track | None:

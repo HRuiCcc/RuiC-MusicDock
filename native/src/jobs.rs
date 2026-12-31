@@ -78,17 +78,31 @@ impl Queue {
         let event = Arc::new(v.to_string());
         self.events.retain(|tx| tx.try_send(event.clone()).is_ok());
     }
-    pub fn enqueue(&mut self, tracks: Vec<Track>, pref: &str) -> V {
+    // 持有队列锁直到任务正式入队。旧任务先写入曲库，随后从 active 移除，
+    // 因此在完成边界到达的第二次单击也不会重新创建任务。
+    pub fn enqueue(&mut self, db: &db::Db, items: &[V], pref: &str) -> Result<V> {
+        let mut seen = std::collections::HashSet::new();
+        let mut existing = Vec::new();
+        let mut pending = Vec::new();
+        let mut expired = Vec::new();
         let mut created = Vec::new();
-        for track in tracks {
-            if let Some(j) = self
-                .active
-                .iter()
-                .find(|j| j.data["track"]["uid"] == track.0["uid"])
-            {
-                created.push(j.data.clone());
+        for item in items {
+            let uid = s(&item["uid"]);
+            if !seen.insert(uid) {
                 continue;
             }
+            if let Some(local) = db.downloaded(uid)? {
+                existing.push(db::local_track(local));
+                continue;
+            }
+            if self.active.iter().any(|j| j.data["track"]["uid"] == uid) {
+                pending.push(uid);
+                continue;
+            }
+            let Ok(track) = db.track(uid) else {
+                expired.push(uid);
+                continue;
+            };
             let id = format!("{:016x}", random());
             let data = json!({"track":track.0,"id":id,"status":"queued","status_text":"排队中","quality_pref":pref,
                 "bytes_done":0,"bytes_total":0,"percent":0,"speed":0,"quality":"","quality_label":"","error":"","note":"","path":"","provider":"","ext":"","created_at":now(),"finished_at":0});
@@ -106,7 +120,11 @@ impl Queue {
             self.send(json!({"type":"job","job":data}));
             created.push(data);
         }
-        json!({"count":created.len(),"jobs":created})
+        if created.is_empty() && existing.is_empty() && pending.is_empty() {
+            return Err("搜索结果已过期，请重新搜索".into());
+        }
+        Ok(json!({"count":created.len(),"jobs":created,
+            "existing":existing,"pending":pending,"expired":expired}))
     }
     pub fn cancel(&mut self, id: &str) -> Result<V> {
         let j = self

@@ -138,7 +138,7 @@ void main(){
 let uploadCover = null;
 
 // The media element still plays normally on browsers without Web Audio or WebGL.
-function initAmbient() {
+function initAmbient(attachVolume) {
   const canvas = $("#ambient");
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
   if (!gl) return;
@@ -216,8 +216,11 @@ function initAmbient() {
         analyser.fftSize = 512;
         analyser.smoothingTimeConstant = .72;
         bins = new Uint8Array(analyser.frequencyBinCount);
+        const output = context.createGain();
+        output.connect(context.destination);
         const source = context.createMediaElementSource(audio);
-        source.connect(context.destination);
+        attachVolume(output);
+        source.connect(output);
         source.connect(analyser);
       }
       context?.resume().catch(() => {});

@@ -15,8 +15,39 @@ window.addEventListener("unhandledrejection",e=>log("reject",String(e.reason)));
  let draws=0;
  const proto=WebGLRenderingContext.prototype, draw=proto.drawArrays;
  proto.drawArrays=function(...args){draws++;return draw.apply(this,args)};
- await a.play();
- await wait(650);
+ // 在测试页截取实际输出节点，下游始终静音。仅检查滑块和 audio.volume 会漏掉 WKWebView 的问题。
+ const connect=window.AudioNode?.prototype.connect;
+ let output;
+ if(connect) AudioNode.prototype.connect=function(to,...args){
+  if(to!==this.context.destination)return connect.call(this,to,...args);
+  output=this;
+  const silent=this.context.createGain();
+  silent.gain.value=0;
+  connect.call(silent,to);
+  return connect.call(this,silent,...args);
+ };
+ try { await a.play();await wait(650); }
+ finally { if(connect)AudioNode.prototype.connect=connect; }
+ if(output){
+  const slider=byId("volume"), saved=localStorage.getItem("musicdock.volume");
+  const check=async value=>{
+   await wait(140);
+   if(a.volume!==1 || !output.gain || Math.abs(output.gain.value-value)>.005)
+    throw Error("输出音量异常，预期 "+value);
+  };
+  try {
+   await check(0);
+   slider.value=25;slider.dispatchEvent(new Event("input"));await check(.25);
+   byId("muteBtn").click();await check(0);
+   byId("muteBtn").click();await check(.25);
+   slider.value=0;slider.dispatchEvent(new Event("change"));await check(0);
+   log("volume","pass");
+  } finally {
+   a.muted=true;
+   if(saved===null)localStorage.removeItem("musicdock.volume");
+   else localStorage.setItem("musicdock.volume",saved);
+  }
+ }
  log('start',document.hidden,innerWidth,innerHeight,state.view,document.documentElement.className,byId("orb").className,state.sources.length);
  let start=performance.now(),then=start,frames=[],count=draws;
  while(performance.now()-start<3900){
@@ -47,6 +78,18 @@ window.addEventListener("unhandledrejection",e=>log("reject",String(e.reason)));
  log("bottom",window.scrollY,rows.querySelector(".lib-row:last-child")?.dataset.id,[...rows.querySelectorAll(".lib-row")].at(-1)?.dataset.id);
  window.scrollTo(0,0);
  switchView("search");
+ // 验证前端二次排序，不发起线上搜索。
+ for (const keyword of ["青花磁", "青花花瓷", "青瓷花", "歌手青花瓷", "青花瓷"]) {
+  state.results.clear();
+  state.search.keyword=keyword;
+  state.search.scores=new Map();
+  const tracks=["大海","青花瓷"].map((title,i)=>({...data[i],title,artist_text:"歌手"}));
+  state.order=tracks.map(t=>t.uid);
+  for(const t of tracks)state.results.set(t.uid,t);
+  sortResults();
+  if(state.order[0]!==tracks[1].uid)throw Error("搜索排序异常："+keyword);
+ }
+ state.results.clear();state.search.scores=new Map();
  state.order=[];state.search.keyword="海边";state.search.done=true;
  let search=[];
  for (let n=0;n<11;n++){

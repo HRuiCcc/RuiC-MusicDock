@@ -118,10 +118,31 @@ function playTrack(track) {
   startList(list, list.findIndex(x => x.uid === track.uid));
 }
 
+function asLibraryTrack(item) {
+  return { ...item, kind: "library" };
+}
+
 function playLibraryItem(item) {
-  const list = filteredLibrary().filter(x => x.exists !== false)
-    .map(x => ({...x, kind: "library", uid: "library:" + x.id}));
+  if (item.exists === false) return toast("本地文件已丢失","请检查下载目录。","error");
+  const list = filteredLibrary().filter(x => x.exists !== false).map(asLibraryTrack);
   startList(list, list.findIndex(x => x.id === item.id));
+}
+
+// 已在试听的歌下载完成后沿用进度。暂停、试听失败或结束时不自行出声。
+function preferLocalPlayback() {
+  const current = state.playing;
+  if (current?.kind !== "preview") return;
+  const btn = $("#playerDownload");
+  if (state.downloaded.has(current.uid)) {
+    const audio = $("#audio");
+    const resume = !audio.paused && !audio.ended && !audio.error;
+    const pos = audio.ended || audio.error ? 0 : audio.currentTime;
+    loadSong(deck.index, resume, pos);
+    return;
+  }
+  btn.disabled = isQueued(current.uid);
+  btn.title = btn.disabled ? "下载中" : "下载当前歌曲";
+  btn.setAttribute("aria-label", btn.title);
 }
 
 function startList(list, index = 0, autoplay = true) {
@@ -174,13 +195,17 @@ function setArtwork(url, backup = "") {
   next.src = url;
 }
 
-function loadSong(index, autoplay = true) {
-  const track = deck.list[index];
+function loadSong(index, autoplay = true, resumeAt = 0) {
+  let track = deck.list[index];
   if (!track) return;
+  if (track.kind === "preview") {
+    const local = state.downloaded.get(track.uid);
+    if (local) track = deck.list[index] = asLibraryTrack(local);
+  }
   const audio = $("#audio");
   audio.pause();
   deck.index = index;
-  deck.pendingSeek = null;
+  deck.pendingSeek = resumeAt > 0 ? resumeAt : null;
   state.playing = track;
   $("#player").hidden = false;
   document.body.classList.add("player-open");
@@ -199,7 +224,10 @@ function loadSong(index, autoplay = true) {
   showTitle(track);
   $("#playerBadge").textContent = songLabel(track);
   $("#playerDownload").hidden = track.kind === "file";
-  const downloadLabel = track.kind === "library" ? "在文件夹中显示" : "下载当前歌曲";
+  const pending = track.kind === "preview" && isQueued(track.uid);
+  $("#playerDownload").disabled = pending;
+  $("#playerDownload").replaceChildren(icon(track.kind === "library" ? "folder" : "download"));
+  const downloadLabel = track.kind === "library" ? "已下载，在文件夹中显示" : pending ? "下载中" : "下载当前歌曲";
   $("#playerDownload").title = downloadLabel;
   $("#playerDownload").setAttribute("aria-label", downloadLabel);
   if (track.kind === "library") setArtwork(`api/library/${track.id}/cover`);
@@ -335,6 +363,59 @@ function openNativeFiles(entries) {
 }
 window.openNativeFiles = openNativeFiles;
 
+function initVolume(audio) {
+  const slider = $("#volume"), mute = $("#muteBtn");
+  let level = Math.max(0, Math.min(1, Number(localStorage.getItem("musicdock.volume") ?? .8) || 0));
+  let previous = level || .8;
+  let output = null;
+
+  function updateVolume() {
+    const value = audio.muted ? 0 : level;
+    if (output) {
+      const now = output.context.currentTime;
+      output.gain.cancelScheduledValues(now);
+      if (value === 0) output.gain.setValueAtTime(0, now);
+      else output.gain.setTargetAtTime(value, now, .008);
+    }
+    slider.value = Math.round(value * 100);
+    slider.title = "音量 " + slider.value + "%";
+    slider.style.setProperty("--pct", slider.value + "%");
+    mute.replaceChildren(icon(value ? "sound" : "mute"));
+    mute.title = value ? "静音" : "取消静音";
+    mute.setAttribute("aria-label", mute.title);
+  }
+
+  function setVolume(value) {
+    level = value;
+    if (level) previous = level;
+    if (!output) audio.volume = level;
+    audio.muted = false;
+    updateVolume();
+    localStorage.setItem("musicdock.volume", level);
+  }
+
+  audio.volume = level;
+  updateVolume();
+  audio.onvolumechange = () => {
+    if (!output) level = audio.volume;
+    updateVolume();
+  };
+  slider.oninput = slider.onchange = () => setVolume(slider.valueAsNumber / 100);
+  mute.onclick = () => {
+    if (!level) return setVolume(previous);
+    audio.muted = !audio.muted;
+    updateVolume();
+  };
+
+  // WKWebView 接入 Web Audio 后可能忽略媒体元素的音量和静音。
+  // 先设置输出增益，再将原生音量归一，避免其他浏览器对同一信号衰减两次。
+  return gain => {
+    output = gain;
+    output.gain.value = audio.muted ? 0 : level;
+    audio.volume = 1;
+  };
+}
+
 function initPlayer() {
   const audio = $("#audio");
   $("#playList").onclick = showPlayList;
@@ -376,26 +457,6 @@ function initPlayer() {
     event.preventDefault();
     if (event.dataTransfer.files.length) openFiles([...event.dataTransfer.files]);
   });
-  const volume = $("#volume");
-  function updateVolume() {
-    volume.value = audio.muted ? 0 : Math.round(audio.volume*100);
-    volume.style.setProperty("--pct", volume.value + "%");
-    $("#muteBtn").replaceChildren(icon(+volume.value ? "sound" : "mute"));
-    $("#muteBtn").title = +volume.value ? "静音" : "取消静音";
-    $("#muteBtn").setAttribute("aria-label", $("#muteBtn").title);
-  }
-  audio.volume = Math.max(0,Math.min(1, Number(localStorage.getItem("musicdock.volume") ?? .8) || 0));
-  updateVolume();
-  audio.onvolumechange = updateVolume;
-  volume.oninput = () => {
-    audio.muted = false;
-    audio.volume = volume.value / 100;
-    localStorage.setItem("musicdock.volume", audio.volume);
-  };
-  $("#muteBtn").onclick = () => {
-    if (!audio.volume) { audio.volume = .8; audio.muted = false; }
-    else audio.muted = !audio.muted;
-  };
   $("#lyricFollow").onclick = followLyrics;
   for (const event of ["wheel", "touchmove","keydown"]) $("#verses").addEventListener(event, browseLyrics, {passive:true});
   new ResizeObserver(() => centerLine(false)).observe($("#verses"));
@@ -408,7 +469,17 @@ function initPlayer() {
   audio.onseeked = updatePlayerProgress;
   audio.onerror = () => {
     if (!state.playing) return;
-    toast("无法播放", state.playing.kind === "preview" ? "这个音源暂时没有公开试听，请切换音源。" : "请检查文件位置和音频格式。", "error");
+    const current = state.playing;
+    if (current.kind === "preview" && state.downloaded.has(current.uid)) {
+      preferLocalPlayback();
+      return;
+    }
+    if (current.kind === "library") {
+      refreshDownloaded();
+      toast("本地文件无法播放", "请检查文件是否已移动或损坏。", "error");
+      return;
+    }
+    toast("无法播放", current.kind === "preview" ? "这个音源暂时没有公开试听，请切换音源。" : "请检查文件位置和音频格式。", "error");
   };
   if ("mediaSession" in navigator) {
     for (const [key,fn] of Object.entries({play:playAudio,pause:() => audio.pause(),previoustrack:() => advance(-1),nexttrack:() => advance(1)})) {
