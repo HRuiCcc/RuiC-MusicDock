@@ -47,6 +47,18 @@ window.addEventListener("unhandledrejection",e=>log("reject",String(e.reason)));
  log("bottom",window.scrollY,rows.querySelector(".lib-row:last-child")?.dataset.id,[...rows.querySelectorAll(".lib-row")].at(-1)?.dataset.id);
  window.scrollTo(0,0);
  switchView("search");
+ // 验证前端二次排序，不发起线上搜索。
+ for (const keyword of ["青花磁", "青花花瓷", "青瓷花", "歌手青花瓷", "青花瓷"]) {
+  state.results.clear();
+  state.search.keyword=keyword;
+  state.search.scores=new Map();
+  const tracks=["大海","青花瓷"].map((title,i)=>({...data[i],title,artist_text:"歌手"}));
+  state.order=tracks.map(t=>t.uid);
+  for(const t of tracks)state.results.set(t.uid,t);
+  sortResults();
+  if(state.order[0]!==tracks[1].uid)throw Error("搜索排序异常："+keyword);
+ }
+ state.results.clear();state.search.scores=new Map();
  state.order=[];state.search.keyword="海边";state.search.done=true;
  let search=[];
  for (let n=0;n<11;n++){

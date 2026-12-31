@@ -92,6 +92,24 @@ function normalizeMatch(text) {
     .replace(/[\s\-_·.,，。!！?？()（）\[\]【】'"]+/g, "");
 }
 
+// 只在原评分相同时比较。支持歌手在前的连写，以及一次增、删、替换或相邻换位。
+function fuzzyMatch(query, title, artist) {
+  if (!query || !title) return 0;
+  if (artist && query === artist + title) return 0.5;
+  if (query.length < 3 || Math.abs(query.length - title.length) > 2) return 0;
+  const a = Array.from(query), b = Array.from(title);
+  if (a.length < 3 || Math.abs(a.length - b.length) > 1) return 0;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length !== b.length) {
+    const [longer, shorter] = a.length > b.length ? [a, b] : [b, a];
+    return longer.slice(i + 1).join("") === shorter.slice(i).join("") ? 0.25 : 0;
+  }
+  if (i === a.length) return 0; // 已计入精确命中
+  if (a[i] === b[i + 1] && a[i + 1] === b[i]) i++;
+  return a.slice(i + 1).join("") === b.slice(i + 1).join("") ? 0.25 : 0;
+}
+
 function sortResults() {
   const target = normalizeMatch(state.search.keyword);
   const tokens = state.search.keyword
@@ -100,7 +118,8 @@ function sortResults() {
     .filter(Boolean);
   const score = (track) => {
     const title = normalizeMatch(track.title);
-    const haystack = title + normalizeMatch(track.artist_text);
+    const artist = normalizeMatch(track.artist_text);
+    const haystack = title + artist;
     const matched = tokens.filter((token) => haystack.includes(token)).length;
     const titleHits = tokens.filter((token) => title.includes(token)).length;
     const exact = title === target ? 1 : 0;
@@ -112,7 +131,8 @@ function sortResults() {
       (tokens.length && matched === tokens.length ? 10 : 0) +
       titleHits * 4 +
       matched * 2 +
-      (track.lossless ? 3 : 0)
+      (track.lossless ? 3 : 0) +
+      fuzzyMatch(target, title, artist)
     );
   };
   const scores = state.search.scores ??= new Map();
